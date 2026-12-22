@@ -18,21 +18,23 @@ import {
   Pause,
   Play,
   RotateCcw,
-  ShieldCheck,
   Upload,
   Volume2,
   VolumeX,
   XCircle,
 } from 'lucide-react';
 import {
-  applyWatermarkHealingToContext,
+  applyWatermarkRemovalToContext,
   computeTargetRegion,
   formatBytes,
+  getDimensionPreset,
   renderCornerLoupes,
   type PreviewMode,
   type WatermarkSettings,
 } from '../lib/watermark';
+import { useContainedSize } from '../lib/useContainedSize';
 import {
+  detectWatermarkOnVideo,
   formatDuration,
   generateSampleVideo,
   getSupportedVideoMimeType,
@@ -44,26 +46,26 @@ import {
 } from '../lib/videoProcessor';
 
 interface VideoPreset {
-  id: string;
+  id: 'veo' | 'gemini' | 'nanobanana';
   label: string;
   settings: WatermarkSettings;
 }
 
 const VIDEO_PRESETS: VideoPreset[] = [
   {
-    id: 'veo',
-    label: 'Veo / Flow (Video)',
-    settings: { posX: 24, posY: 24, size: 48, strength: 100, smoothSeam: true },
-  },
-  {
     id: 'gemini',
     label: 'Gemini / Imagen',
-    settings: { posX: 24, posY: 24, size: 48, strength: 100, smoothSeam: false },
+    settings: { posX: 32, posY: 32, size: 48, strength: 100, smoothSeam: false },
   },
   {
     id: 'nanobanana',
     label: 'Nano Banana',
-    settings: { posX: 18, posY: 18, size: 40, strength: 110, smoothSeam: true },
+    settings: { posX: 64, posY: 64, size: 96, strength: 100, smoothSeam: false },
+  },
+  {
+    id: 'veo',
+    label: 'Veo / Flow',
+    settings: { posX: 32, posY: 32, size: 48, strength: 100, smoothSeam: true },
   },
 ];
 
@@ -78,18 +80,20 @@ export function VideoWorkbench() {
   const mainCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const loupeBeforeRef = useRef<HTMLCanvasElement | null>(null);
   const loupeAfterRef = useRef<HTMLCanvasElement | null>(null);
+  const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const stageBoxRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const offscreenOriginalCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const animationFrameRef = useRef<number | null>(null);
   const exportSessionRef = useRef<VideoExportSession | null>(null);
   const draggingSplitRef = useRef(false);
+  const autoDetectedForSrcRef = useRef<string>('');
 
   const [previewMode, setPreviewMode] = useState<PreviewMode>('cleaned');
   const [splitPercent, setSplitPercent] = useState<number>(50);
   const [settings, setSettings] = useState<WatermarkSettings>({
-    posX: 24,
-    posY: 24,
+    posX: 32,
+    posY: 32,
     size: 48,
     strength: 100,
     smoothSeam: true,
@@ -103,11 +107,10 @@ export function VideoWorkbench() {
   const [isMuted, setIsMuted] = useState<boolean>(true);
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
   const [fileError, setFileError] = useState<string | null>(null);
-  const [fileStatus, setFileStatus] = useState<string>('No video loaded');
+  const [fileStatus, setFileStatus] = useState<string>('Processed 100% locally in your browser');
   const [showReticle, setShowReticle] = useState<boolean>(true);
   const [isGeneratingSample, setIsGeneratingSample] = useState<boolean>(false);
 
-  // Export states
   const [exportProgress, setExportProgress] = useState<ExportProgress>({
     status: 'idle',
     percent: 0,
@@ -118,7 +121,6 @@ export function VideoWorkbench() {
   const bestMime = getSupportedVideoMimeType();
   const webCodecsAvailable = isWebCodecsSupported();
 
-  // Draw current video frame to main canvas and update 4x loupe
   const renderCurrentFrame = useCallback(() => {
     const video = videoRef.current;
     const canvas = mainCanvasRef.current;
@@ -136,7 +138,6 @@ export function VideoWorkbench() {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
 
-    // Ensure offscreen original frame buffer
     if (!offscreenOriginalCanvasRef.current) {
       offscreenOriginalCanvasRef.current = document.createElement('canvas');
     }
@@ -156,11 +157,10 @@ export function VideoWorkbench() {
       ctx.drawImage(video, 0, 0, w, h);
     } else if (previewMode === 'cleaned') {
       ctx.drawImage(video, 0, 0, w, h);
-      applyWatermarkHealingToContext(ctx, w, h, settings);
+      applyWatermarkRemovalToContext(ctx, w, h, settings);
     } else {
-      // Split mode
       ctx.drawImage(video, 0, 0, w, h);
-      applyWatermarkHealingToContext(ctx, w, h, settings);
+      applyWatermarkRemovalToContext(ctx, w, h, settings);
 
       const splitX = Math.round(w * (splitPercent / 100));
       if (splitX > 0 && oCtx) {
@@ -173,7 +173,6 @@ export function VideoWorkbench() {
       }
     }
 
-    // Update loupe canvases
     if (loupeBeforeRef.current && loupeAfterRef.current && oCanvas) {
       const region = computeTargetRegion(w, h, settings);
       renderCornerLoupes(
@@ -188,10 +187,47 @@ export function VideoWorkbench() {
     }
   }, [previewMode, settings, splitPercent]);
 
-  // Video playback continuous rendering loop
+  // Run multi-frame auto-detection across the video (called once per loaded video URL)
+  const runVideoAutoDetect = useCallback(
+    async (url: string, labelName: string, w: number, h: number) => {
+      if (autoDetectedForSrcRef.current === url) return;
+      autoDetectedForSrcRef.current = url;
+      setFileStatus(`${labelName} · Scanning frames for watermark…`);
+
+      const detection = await detectWatermarkOnVideo(url, w, h);
+      // Guard against stale async completion if user replaced the video
+      if (autoDetectedForSrcRef.current !== url) return;
+
+      setSettings((prev) => ({
+        ...prev,
+        posX: detection.settings.posX,
+        posY: detection.settings.posY,
+        size: detection.settings.size,
+        strength: 100,
+      }));
+      setActivePreset(detection.detected ? 'auto' : 'veo');
+
+      if (detection.detected) {
+        const pct = Math.round(detection.confidence * 100);
+        setFileStatus(
+          `Auto-detected (${detection.settings.posX}, ${detection.settings.posY}) · ${detection.settings.size}px · ${pct}% — drag sliders to fine-tune`,
+        );
+      } else {
+        setFileStatus(
+          `Could not detect watermark (${detection.framesSampled} frames checked) — using default preset (${detection.settings.size}px @ ${detection.settings.posX}, ${detection.settings.posY})`,
+        );
+      }
+    },
+    [],
+  );
+
+  // Trigger preview render once video data is available
+  const handleVideoLoadedData = useCallback(() => {
+    renderCurrentFrame();
+  }, [renderCurrentFrame]);
+
   useEffect(() => {
     let active = true;
-
     const loop = () => {
       if (!active) return;
       if (videoRef.current && !videoRef.current.paused && !videoRef.current.ended) {
@@ -200,9 +236,7 @@ export function VideoWorkbench() {
       }
       animationFrameRef.current = requestAnimationFrame(loop);
     };
-
     animationFrameRef.current = requestAnimationFrame(loop);
-
     return () => {
       active = false;
       if (animationFrameRef.current !== null) {
@@ -211,19 +245,15 @@ export function VideoWorkbench() {
     };
   }, [renderCurrentFrame]);
 
-  // Re-render frame when paused and calibration sliders change
   useEffect(() => {
-    if (videoRef.current && videoRef.current.paused) {
+    if (videoRef.current && videoRef.current.paused && videoRef.current.readyState >= 2) {
       renderCurrentFrame();
     }
   }, [settings, previewMode, splitPercent, renderCurrentFrame]);
 
-  // Load a video file into the player
   const loadVideoFile = useCallback(
     async (file: File) => {
       setFileError(null);
-
-      // Validate video format
       const validTypes = ['video/mp4', 'video/webm', 'video/quicktime'];
       const validExts = /\.(mp4|webm|mov)$/i;
       if (!validTypes.includes(file.type) && !validExts.test(file.name)) {
@@ -231,7 +261,6 @@ export function VideoWorkbench() {
         return;
       }
 
-      // Clean up previous blob URL
       if (videoSrc && videoSrc.startsWith('blob:')) {
         URL.revokeObjectURL(videoSrc);
       }
@@ -240,54 +269,52 @@ export function VideoWorkbench() {
       }
 
       const url = URL.createObjectURL(file);
+      autoDetectedForSrcRef.current = '';
       setVideoSrc(url);
-      setFileStatus(`${file.name} · Loaded locally`);
+      setFileStatus(`${file.name} · Loading video metadata…`);
       setExportProgress({ status: 'idle', percent: 0, currentTime: 0, totalTime: 0 });
 
-      // Create temporary video element to extract metadata safely
       const tempVideo = document.createElement('video');
       tempVideo.src = url;
       tempVideo.preload = 'metadata';
 
       tempVideo.onloadedmetadata = async () => {
         const hasAudio = await inspectVideoAudio(tempVideo);
+        const vw = tempVideo.videoWidth;
+        const vh = tempVideo.videoHeight;
         setDuration(tempVideo.duration || 0);
         setMetadata({
           name: file.name,
-          width: tempVideo.videoWidth,
-          height: tempVideo.videoHeight,
+          width: vw,
+          height: vh,
           duration: tempVideo.duration || 0,
           size: file.size,
           type: file.type || 'video/mp4',
           hasAudio,
         });
-
-        // Set dimensions on main player once ready
         if (videoRef.current) {
           videoRef.current.currentTime = 0;
           setCurrentTime(0);
         }
+        // Sample multiple decoded frames across the video for reliable detection
+        void runVideoAutoDetect(url, file.name, vw, vh);
       };
 
       tempVideo.onerror = () => {
         setFileError(
-          'Could not decode this video in this browser. MOV files with HEVC or Apple ProRes codecs may need to be remuxed/converted to standard H.264 or WebM.',
+          'Could not decode this video in this browser. MOV files with HEVC or ProRes codecs may need H.264 or WebM.',
         );
       };
     },
-    [videoSrc, exportProgress.outputUrl],
+    [videoSrc, exportProgress.outputUrl, runVideoAutoDetect],
   );
 
-  // Load sample video
   const handleLoadSample = async () => {
     setIsGeneratingSample(true);
     setFileError(null);
     try {
       const { file } = await generateSampleVideo();
       await loadVideoFile(file);
-      setActivePreset('veo');
-      setSettings(VIDEO_PRESETS[0].settings);
-      setFileStatus('Sample Veo video generated · Ready for preview');
     } catch {
       setFileError('Could not generate sample video in this browser.');
     } finally {
@@ -295,7 +322,6 @@ export function VideoWorkbench() {
     }
   };
 
-  // Drag and drop handlers
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     if (!isDragOver) setIsDragOver(true);
@@ -320,7 +346,6 @@ export function VideoWorkbench() {
     e.target.value = '';
   };
 
-  // Play / Pause toggle
   const togglePlay = () => {
     const video = videoRef.current;
     if (!video) return;
@@ -334,7 +359,6 @@ export function VideoWorkbench() {
     }
   };
 
-  // Video scrubber seek
   const handleSeek = (time: number) => {
     const video = videoRef.current;
     if (!video) return;
@@ -343,7 +367,6 @@ export function VideoWorkbench() {
     renderCurrentFrame();
   };
 
-  // Tab navigation
   const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
@@ -353,7 +376,6 @@ export function VideoWorkbench() {
     document.getElementById(`vtab-${PREVIEW_TABS[nextIdx].mode}`)?.focus();
   };
 
-  // Calibration slider change
   const handleSliderChange = (key: keyof WatermarkSettings, value: number) => {
     setActivePreset('custom');
     setSettings((prev) => ({ ...prev, [key]: value }));
@@ -365,11 +387,16 @@ export function VideoWorkbench() {
   };
 
   const handleReset = () => {
-    setActivePreset('veo');
-    setSettings(VIDEO_PRESETS[0].settings);
+    if (metadata) {
+      const p = getDimensionPreset(metadata.width, metadata.height);
+      setActivePreset(p.size === 96 ? 'nanobanana' : 'veo');
+      setSettings({ ...p, strength: 100, smoothSeam: true });
+    } else {
+      setActivePreset('veo');
+      setSettings(VIDEO_PRESETS[2].settings);
+    }
   };
 
-  // Interactive pointer drag for the Split divider on the canvas
   const updateSplitFromPointer = (clientX: number) => {
     const box = stageBoxRef.current;
     if (!box) return;
@@ -380,7 +407,7 @@ export function VideoWorkbench() {
   };
 
   const handleStagePointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (previewMode !== 'split') return;
+    if (previewMode !== 'split' || !videoSrc) return;
     draggingSplitRef.current = true;
     e.currentTarget.setPointerCapture(e.pointerId);
     updateSplitFromPointer(e.clientX);
@@ -399,11 +426,8 @@ export function VideoWorkbench() {
     }
   };
 
-  // Export start
   const handleStartExport = async () => {
     if (!videoSrc || !metadata) return;
-
-    // Pause preview player
     if (videoRef.current && !videoRef.current.paused) {
       videoRef.current.pause();
       setIsPlaying(false);
@@ -431,7 +455,6 @@ export function VideoWorkbench() {
     }
   };
 
-  // Export cancel
   const handleCancelExport = () => {
     if (exportSessionRef.current) {
       exportSessionRef.current.cancel();
@@ -439,7 +462,6 @@ export function VideoWorkbench() {
     }
   };
 
-  // Download export
   const handleDownloadExport = () => {
     if (!exportProgress.outputUrl || !exportProgress.outputName) return;
     const link = document.createElement('a');
@@ -450,7 +472,6 @@ export function VideoWorkbench() {
     document.body.removeChild(link);
   };
 
-  // Target box overlay style
   const targetW = metadata?.width || 1280;
   const targetH = metadata?.height || 720;
   const region = computeTargetRegion(targetW, targetH, settings);
@@ -461,14 +482,21 @@ export function VideoWorkbench() {
     height: `${Math.max(1.5, (region.rh / targetH) * 100)}%`,
   };
 
-  // Max slider ranges
-  const maxPosX = Math.max(96, Math.min(400, Math.round(targetW * 0.25)));
-  const maxPosY = Math.max(96, Math.min(400, Math.round(targetH * 0.25)));
-  const maxSize = Math.max(128, Math.min(320, Math.round(Math.min(targetW, targetH) * 0.25)));
+  const containedSize = useContainedSize(
+    stageContainerRef,
+    targetW,
+    targetH,
+    460,
+    Boolean(videoSrc),
+  );
+
+  const maxPosX = Math.max(120, Math.min(400, Math.round(targetW * 0.28)));
+  const maxPosY = Math.max(120, Math.min(400, Math.round(targetH * 0.28)));
+  const maxSize = Math.max(140, Math.min(320, Math.round(Math.min(targetW, targetH) * 0.28)));
 
   return (
-    <div className="flex flex-col gap-gutter-lg">
-      {/* Hidden real video element for preview playback */}
+    <div className="workbench-grid">
+      {/* Hidden video element driving preview frames */}
       {videoSrc && (
         <video
           ref={videoRef}
@@ -476,6 +504,7 @@ export function VideoWorkbench() {
           playsInline
           muted={isMuted}
           crossOrigin="anonymous"
+          onLoadedData={handleVideoLoadedData}
           onEnded={() => {
             setIsPlaying(false);
             renderCurrentFrame();
@@ -485,279 +514,281 @@ export function VideoWorkbench() {
         />
       )}
 
-      {/* Two-Column Video Workbench */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
-        {/* Left Column: Dropzone, Canvas Preview Stage & Playback Controls */}
-        <div className="lg:col-span-7 flex flex-col gap-gutter-md">
-          <div className="rounded-md bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden">
-            {/* Workbench Toolbar */}
-            <div className="px-gutter-md py-gutter-sm bg-light-surface-container-low border-b border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
-              <div
-                role="tablist"
-                aria-label="Video preview mode"
-                className="inline-flex items-center p-gutter-xs rounded-md bg-light-surface-container border border-light-outline-variant gap-gutter-xs"
-              >
-                {PREVIEW_TABS.map((tab, idx) => {
-                  const selected = previewMode === tab.mode;
-                  return (
-                    <button
-                      key={tab.mode}
-                      role="tab"
-                      id={`vtab-${tab.mode}`}
-                      type="button"
-                      aria-selected={selected}
-                      tabIndex={selected ? 0 : -1}
-                      onClick={() => setPreviewMode(tab.mode)}
-                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                      className={`px-gutter-md py-1.5 rounded-sm font-body text-label-lg transition-colors duration-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary ${
-                        selected
-                          ? 'bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant'
-                          : 'border border-transparent text-light-on-surface-variant hover:text-light-on-surface'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
+      {/* Hidden file input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+        onChange={handleFileInputChange}
+        className="sr-only"
+      />
 
-              <div className="flex items-center gap-gutter-sm">
-                <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums whitespace-nowrap">
-                  {metadata
-                    ? `${metadata.width} × ${metadata.height} px · ${formatDuration(metadata.duration)}`
-                    : 'No video'}
-                </span>
+      {/* LEFT: Video Preview / Drop Zone */}
+      <div className="flex flex-col gap-3 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="tablist"
+            aria-label="Video preview mode"
+            className="inline-flex items-center p-0.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant gap-0.5"
+          >
+            {PREVIEW_TABS.map((tab, idx) => {
+              const selected = previewMode === tab.mode;
+              return (
                 <button
+                  key={tab.mode}
+                  role="tab"
+                  id={`vtab-${tab.mode}`}
                   type="button"
-                  onClick={handleLoadSample}
-                  disabled={isGeneratingSample}
-                  className="px-gutter-sm py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-label-md hover:bg-light-surface-container transition-colors duration-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary disabled:opacity-60"
+                  aria-selected={selected}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => setPreviewMode(tab.mode)}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  className={`px-3 py-1 rounded-[4px] font-label text-[13px] font-semibold transition-colors duration-state-change whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary ${
+                    selected
+                      ? 'bg-white text-light-on-surface border border-light-outline-variant'
+                      : 'border border-transparent text-light-on-surface-variant hover:text-light-on-surface'
+                  }`}
                 >
-                  {isGeneratingSample ? 'Generating…' : 'Load Sample Video'}
+                  {tab.label}
                 </button>
-              </div>
-            </div>
+              );
+            })}
+          </div>
 
-            {/* Interactive Video Preview Stage */}
-            <div
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              className={`relative p-gutter-md flex flex-col items-center justify-center min-h-[340px] sm:min-h-[420px] transition-colors duration-state-change ${
-                isDragOver ? 'bg-light-secondary-container/40' : 'bg-light-surface-container-high'
-              }`}
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[12px] text-light-on-surface-variant tabular-nums whitespace-nowrap">
+              {metadata
+                ? `${metadata.width} × ${metadata.height} px · ${formatDuration(metadata.duration)} · ${formatBytes(metadata.size)}`
+                : 'No video loaded'}
+            </span>
+            <button
+              type="button"
+              onClick={handleLoadSample}
+              disabled={isGeneratingSample}
+              className="px-2.5 py-1 rounded-sm bg-[#FFFBFA] border border-light-outline-variant text-light-on-surface font-label text-[12px] font-semibold hover:bg-light-surface-container-low transition-colors duration-state-change whitespace-nowrap disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
             >
+              {isGeneratingSample ? 'Generating…' : 'Load Sample'}
+            </button>
+          </div>
+        </div>
+
+        {/* Drop Zone / Preview Stage */}
+        <div
+          ref={stageContainerRef}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          className={`relative rounded-md overflow-hidden transition-colors duration-state-change ${
+            videoSrc
+              ? isDragOver
+                ? 'bg-light-secondary-container/40 border border-light-secondary p-3 flex flex-col items-center justify-center'
+                : 'bg-light-surface-container-low border border-light-outline-variant p-3 flex flex-col items-center justify-center'
+              : isDragOver
+                ? 'bg-light-secondary-container/40 border-2 border-dashed border-light-secondary min-h-[360px] flex items-center justify-center cursor-pointer'
+                : 'bg-[#FFFBFA] border-2 border-dashed border-light-outline hover:border-light-primary/60 hover:bg-light-surface-container-low/60 min-h-[360px] flex items-center justify-center cursor-pointer'
+          }`}
+          onClick={!videoSrc ? () => fileInputRef.current?.click() : undefined}
+          role={!videoSrc ? 'button' : undefined}
+          tabIndex={!videoSrc ? 0 : undefined}
+          aria-label={!videoSrc ? 'Drop MP4, WebM or MOV video here or click to browse files' : undefined}
+          onKeyDown={
+            !videoSrc
+              ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }
+              : undefined
+          }
+        >
+          {!videoSrc ? (
+            <div className="flex flex-col items-center justify-center gap-2 p-8 text-center">
+              <div className="w-11 h-11 rounded-md bg-light-surface-container-low border border-light-outline-variant flex items-center justify-center text-light-secondary mb-1">
+                <Film className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <p className="font-headline text-[16px] font-semibold text-light-on-surface">
+                Drop MP4, WebM or MOV video here
+              </p>
+              <p className="font-body text-[13px] text-light-on-surface-variant">
+                or click to browse files · Processed 100% locally
+              </p>
+              {fileError && (
+                <p className="font-body text-[13px] text-light-error mt-1">{fileError}</p>
+              )}
+            </div>
+          ) : (
+            <>
               {isDragOver && (
-                <div className="pointer-events-none absolute inset-3 z-20 rounded-md border-2 border-dashed border-light-secondary bg-light-surface-container-lowest/90 flex flex-col items-center justify-center gap-gutter-xs">
-                  <CloudUpload className="w-8 h-8 text-light-secondary" aria-hidden="true" />
-                  <span className="font-headline text-title-md text-light-on-surface">
-                    Drop MP4, WebM, or MOV to strip watermark locally
+                <div className="pointer-events-none absolute inset-3 z-20 rounded-md border-2 border-dashed border-light-secondary bg-white/90 flex flex-col items-center justify-center gap-1">
+                  <CloudUpload className="w-7 h-7 text-light-secondary" aria-hidden="true" />
+                  <span className="font-headline text-[15px] font-semibold text-light-on-surface">
+                    Drop video to replace &amp; auto-detect
                   </span>
                 </div>
               )}
 
-              {/* Stage Box */}
               <div
                 ref={stageBoxRef}
                 onPointerDown={handleStagePointerDown}
                 onPointerMove={handleStagePointerMove}
                 onPointerUp={handleStagePointerUp}
                 onPointerCancel={handleStagePointerUp}
-                style={{
-                  aspectRatio: metadata ? `${metadata.width} / ${metadata.height}` : '16 / 9',
-                }}
-                className={`relative w-full max-w-xl max-h-[500px] rounded-sm overflow-hidden border border-light-outline-variant bg-light-surface-container-lowest select-none flex items-center justify-center ${
+                style={
+                  containedSize
+                    ? { width: `${containedSize.width}px`, height: `${containedSize.height}px` }
+                    : { aspectRatio: `${targetW} / ${targetH}`, maxHeight: '436px' }
+                }
+                className={`relative shrink-0 max-w-full rounded-[4px] overflow-hidden border border-light-outline-variant bg-white select-none ${
                   previewMode === 'split' ? 'cursor-ew-resize touch-none' : ''
                 }`}
               >
-                {videoSrc ? (
-                  <>
-                    <canvas
-                      ref={mainCanvasRef}
-                      className="w-full h-full block object-contain"
-                      aria-label="Live video preview with watermark healing"
-                    />
+                <canvas
+                  ref={mainCanvasRef}
+                  className="w-full h-full block"
+                  aria-label="Live video preview with alpha unblending"
+                />
 
-                    {/* Split Divider Overlay */}
-                    {previewMode === 'split' && (
-                      <div
-                        className="pointer-events-none absolute inset-y-0 w-0.5 bg-light-primary"
-                        style={{ left: `${splitPercent}%` }}
-                      >
-                        <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 px-1.5 py-1 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shadow-sm">
-                          <MoveHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Target Reticle */}
-                    {showReticle && (
-                      <div
-                        className="pointer-events-none absolute border-2 border-light-secondary rounded-sm"
-                        style={reticleStyle}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </>
-                ) : (
-                  <div className="flex flex-col items-center justify-center gap-gutter-sm p-gutter-lg text-center">
-                    <Film className="w-12 h-12 text-light-outline" aria-hidden="true" />
-                    <span className="font-headline text-title-md text-light-on-surface">
-                      Drop an MP4, WebM, or MOV video here
-                    </span>
-                    <span className="font-body text-body-sm text-light-on-surface-variant max-w-sm">
-                      strip the bottom-right Gemini or Veo sparkle watermark entirely inside your browser
-                    </span>
+                {previewMode === 'split' && (
+                  <div
+                    className="pointer-events-none absolute inset-y-0 w-0.5 bg-light-primary"
+                    style={{ left: `${splitPercent}%` }}
+                  >
+                    <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 px-1 py-1 rounded-full bg-light-primary text-white flex items-center justify-center">
+                      <MoveHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                    </div>
                   </div>
                 )}
-              </div>
 
-              {/* Video Playback Controls Bar */}
-              {videoSrc && (
-                <div className="w-full max-w-xl mt-gutter-md p-gutter-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-gutter-xs">
-                  {/* Scrubber */}
-                  <div className="flex items-center gap-gutter-sm">
-                    <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums min-w-[42px] text-right">
-                      {formatDuration(currentTime)}
-                    </span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={duration || 1}
-                      step={0.05}
-                      value={currentTime}
-                      onChange={(e) => handleSeek(parseFloat(e.target.value))}
-                      aria-label="Seek video time"
-                      className="studio-slider flex-1"
-                    />
-                    <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums min-w-[42px]">
-                      {formatDuration(duration)}
-                    </span>
-                  </div>
-
-                  {/* Play / Pause, Mute, and Split controls */}
-                  <div className="flex items-center justify-between gap-gutter-sm pt-1">
-                    <div className="flex items-center gap-gutter-xs">
-                      <button
-                        type="button"
-                        onClick={togglePlay}
-                        aria-label={isPlaying ? 'Pause video' : 'Play video'}
-                        className="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
-                      >
-                        {isPlaying ? (
-                          <Pause className="w-4 h-4" aria-hidden="true" />
-                        ) : (
-                          <Play className="w-4 h-4 ml-0.5" aria-hidden="true" />
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setIsMuted((prev) => !prev)}
-                        aria-label={isMuted ? 'Unmute video audio' : 'Mute video audio'}
-                        className="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-light-surface-container-low border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
-                      >
-                        {isMuted ? (
-                          <VolumeX className="w-4 h-4 text-light-on-surface-variant" aria-hidden="true" />
-                        ) : (
-                          <Volume2 className="w-4 h-4 text-light-primary" aria-hidden="true" />
-                        )}
-                      </button>
-                    </div>
-
-                    {previewMode === 'split' && (
-                      <div className="flex items-center gap-gutter-sm text-body-sm text-light-on-surface-variant">
-                        <span>Original</span>
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          value={splitPercent}
-                          onChange={(e) => setSplitPercent(parseFloat(e.target.value))}
-                          aria-label="Split preview position"
-                          className="studio-slider w-28"
-                        />
-                        <span>Cleaned</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Drag-and-drop prompt bar */}
-              <div className="w-full max-w-xl mt-gutter-md flex flex-col sm:flex-row items-center justify-between gap-gutter-md p-gutter-md rounded-md bg-light-surface-container-lowest border border-dashed border-light-outline">
-                <div className="flex items-center gap-gutter-sm min-w-0">
-                  <CloudUpload
-                    className={`w-[22px] h-[22px] shrink-0 ${
-                      fileError ? 'text-light-error' : 'text-light-primary'
-                    }`}
+                {showReticle && (
+                  <div
+                    className="pointer-events-none absolute border-2 border-light-secondary rounded-[2px]"
+                    style={reticleStyle}
                     aria-hidden="true"
                   />
-                  <div className="flex flex-col min-w-0">
-                    <span className="font-body text-label-lg text-light-on-surface">
-                      Drag &amp; drop MP4, WebM, or MOV
-                    </span>
-                    <span
-                      className={`font-body text-body-sm truncate ${
-                        fileError ? 'text-light-error' : 'text-light-on-surface-variant'
-                      }`}
-                    >
-                      {fileError || fileStatus}
-                    </span>
-                  </div>
-                </div>
-
-                <label className="shrink-0 cursor-pointer inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded-md bg-light-primary text-light-on-primary font-body text-label-lg hover:bg-light-primary-container transition-colors duration-state-change whitespace-nowrap focus-within:ring-2 focus-within:ring-light-primary focus-within:ring-offset-2">
-                  <Upload className="w-[18px] h-[18px]" aria-hidden="true" />
-                  <span>Upload Video</span>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
-                    onChange={handleFileInputChange}
-                    className="sr-only"
-                  />
-                </label>
+                )}
               </div>
-
-              {/* Long video duration warning if over 2.5 minutes */}
-              {metadata && metadata.duration > 150 && (
-                <div className="w-full max-w-xl mt-gutter-sm p-gutter-sm rounded-sm bg-light-surface-container border border-light-outline-variant flex items-center gap-gutter-sm text-body-sm text-light-on-surface-variant">
-                  <AlertCircle className="w-4 h-4 text-light-primary shrink-0" aria-hidden="true" />
-                  <span>
-                    This video is {formatDuration(metadata.duration)} long. Because processing is 100%
-                    client-side in the browser, export takes approximately the full duration of playback.
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
+            </>
+          )}
         </div>
 
-        {/* Right Column: Zoomed Loupe + Video Calibration Sliders + Export / Download */}
-        <div className="lg:col-span-5 flex flex-col gap-gutter-md">
-          {/* Zoomed Corner Loupe Card */}
-          <article className="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
-            <header className="flex items-start justify-between gap-gutter-sm">
-              <div className="min-w-0 flex-1">
-                <h2 className="font-body text-title-md text-light-on-surface">
-                  Bottom-Right Loupe (4×)
-                </h2>
-                <p className="font-body text-body-sm text-light-on-surface-variant text-balance">
-                  Live frame healing inspection
-                </p>
-              </div>
-              <span className="shrink-0 px-gutter-sm py-1 rounded-sm bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm tabular-nums">
-                400%
-              </span>
-            </header>
+        {/* Playback Controls */}
+        {videoSrc && (
+          <div className="px-3 py-2 rounded-sm bg-[#FFFBFA] border border-light-outline-variant flex flex-col gap-2">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={togglePlay}
+                aria-label={isPlaying ? 'Pause video' : 'Play video'}
+                className="inline-flex items-center justify-center w-7 h-7 rounded-[4px] bg-light-primary-container text-white hover:bg-light-primary transition-colors duration-state-change shrink-0"
+              >
+                {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
+              </button>
 
-            <div className="grid grid-cols-2 gap-gutter-sm">
-              <div className="flex flex-col gap-gutter-xs">
-                <span className="font-body text-label-md text-light-on-surface-variant">
-                  Before (Watermark)
+              <button
+                type="button"
+                onClick={() => setIsMuted((prev) => !prev)}
+                aria-label={isMuted ? 'Unmute video' : 'Mute video'}
+                className="inline-flex items-center justify-center w-7 h-7 rounded-[4px] bg-white border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low shrink-0"
+              >
+                {isMuted ? (
+                  <VolumeX className="w-3.5 h-3.5 text-light-on-surface-variant" />
+                ) : (
+                  <Volume2 className="w-3.5 h-3.5 text-light-primary" />
+                )}
+              </button>
+
+              <span className="font-mono text-[11px] text-light-on-surface-variant tabular-nums shrink-0">
+                {formatDuration(currentTime)}
+              </span>
+
+              <input
+                type="range"
+                min={0}
+                max={duration || 1}
+                step={0.05}
+                value={currentTime}
+                onChange={(e) => handleSeek(parseFloat(e.target.value))}
+                aria-label="Seek video time"
+                className="studio-slider flex-1"
+              />
+
+              <span className="font-mono text-[11px] text-light-on-surface-variant tabular-nums shrink-0">
+                {formatDuration(duration)}
+              </span>
+            </div>
+
+            {previewMode === 'split' && (
+              <div className="flex items-center gap-3 pt-1 border-t border-light-outline-variant">
+                <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-light-on-surface-variant shrink-0">
+                  Original
                 </span>
-                <div className="aspect-square rounded-sm overflow-hidden border border-light-outline-variant bg-light-surface-container-low flex items-center justify-center">
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={0.5}
+                  value={splitPercent}
+                  onChange={(e) => setSplitPercent(parseFloat(e.target.value))}
+                  aria-label="Split preview position"
+                  className="studio-slider flex-1"
+                />
+                <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-light-on-surface-variant shrink-0">
+                  Cleaned
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Status Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-sm bg-[#FFFBFA] border border-light-outline-variant">
+          <span
+            className={`font-body text-[13px] leading-[18px] min-w-0 truncate ${
+              fileError ? 'text-light-error' : 'text-light-on-surface-variant'
+            }`}
+          >
+            {fileError || fileStatus}
+          </span>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-white border border-light-outline-variant text-light-on-surface font-label text-[12px] font-semibold hover:bg-light-surface-container-low transition-colors duration-state-change whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
+          >
+            <Upload className="w-3.5 h-3.5 text-light-primary" aria-hidden="true" />
+            <span>{videoSrc ? 'Replace Video' : 'Browse File'}</span>
+          </button>
+        </div>
+
+        {metadata && metadata.duration > 150 && (
+          <div className="p-2.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant flex items-center gap-2 text-[13px] text-light-on-surface-variant">
+            <AlertCircle className="w-4 h-4 text-light-primary shrink-0" aria-hidden="true" />
+            <span>
+              Export runs locally in real time and takes approximately {formatDuration(metadata.duration)}.
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* RIGHT: Loupe (4x) + Calibration + Export */}
+      <div className="flex flex-col gap-4 min-w-0">
+        <article className="rounded-md bg-[#FFFBFA] border border-light-outline-variant p-5 flex flex-col gap-3">
+          <header className="flex items-center justify-between gap-2">
+            <h2 className="font-headline text-[15px] leading-[20px] font-semibold text-light-on-surface">
+              Bottom-Right Loupe (4×)
+            </h2>
+            <span className="px-2 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-[11px] font-medium tabular-nums">
+              400%
+            </span>
+          </header>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1">
+              <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-light-on-surface-variant">
+                Before
+              </span>
+              <div className="aspect-square rounded-sm overflow-hidden border border-light-outline-variant bg-light-surface-container-low flex items-center justify-center">
+                {videoSrc ? (
                   <canvas
                     ref={loupeBeforeRef}
                     width={160}
@@ -765,14 +796,20 @@ export function VideoWorkbench() {
                     className="w-full h-full block"
                     aria-label="Video corner before watermark removal"
                   />
-                </div>
+                ) : (
+                  <span className="font-mono text-[11px] text-light-on-surface-variant/70">
+                    Empty
+                  </span>
+                )}
               </div>
+            </div>
 
-              <div className="flex flex-col gap-gutter-xs">
-                <span className="font-body text-label-md text-light-secondary">
-                  After (Healed)
-                </span>
-                <div className="aspect-square rounded-sm overflow-hidden border border-light-secondary bg-light-surface-container-low flex items-center justify-center">
+            <div className="flex flex-col gap-1">
+              <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-light-secondary">
+                After (Unblended)
+              </span>
+              <div className="aspect-square rounded-sm overflow-hidden border border-light-secondary/60 bg-light-surface-container-low flex items-center justify-center">
+                {videoSrc ? (
                   <canvas
                     ref={loupeAfterRef}
                     width={160}
@@ -780,264 +817,256 @@ export function VideoWorkbench() {
                     className="w-full h-full block"
                     aria-label="Video corner after watermark removal"
                   />
-                </div>
+                ) : (
+                  <span className="font-mono text-[11px] text-light-on-surface-variant/70">
+                    Empty
+                  </span>
+                )}
               </div>
             </div>
-          </article>
+          </div>
+        </article>
 
-          {/* Video Calibration Sliders Card */}
-          <article className="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
-            <header className="flex items-center justify-between gap-gutter-sm">
-              <h2 className="font-body text-title-md text-light-on-surface">Video Calibration</h2>
-              <button
-                type="button"
-                onClick={handleReset}
-                className="inline-flex items-center gap-gutter-xs shrink-0 px-gutter-sm py-1 rounded-sm bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-body text-label-md hover:bg-light-surface-container transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
-              >
-                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Reset</span>
-              </button>
-            </header>
+        <article className="rounded-md bg-[#FFFBFA] border border-light-outline-variant p-5 flex flex-col gap-4">
+          <header className="flex items-center justify-between gap-2">
+            <h2 className="font-headline text-[15px] leading-[20px] font-semibold text-light-on-surface">
+              Calibration
+            </h2>
+            <button
+              type="button"
+              onClick={handleReset}
+              disabled={!videoSrc}
+              className="inline-flex items-center gap-1 font-label text-[12px] font-semibold text-light-primary hover:underline disabled:opacity-40 disabled:no-underline"
+            >
+              <RotateCcw className="w-3 h-3" aria-hidden="true" />
+              <span>Reset</span>
+            </button>
+          </header>
 
-            {/* Presets */}
-            <div className="flex flex-wrap items-center gap-gutter-xs">
-              {VIDEO_PRESETS.map((preset) => {
-                const isActive = activePreset === preset.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => applyPreset(preset)}
-                    className={`px-gutter-sm py-1 rounded-sm border font-body text-label-md transition-colors duration-state-change whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary ${
-                      isActive
-                        ? 'bg-light-surface-container text-light-on-surface border-light-outline'
-                        : 'bg-light-surface-container-low text-light-on-surface-variant border-light-outline-variant hover:bg-light-surface-container hover:text-light-on-surface'
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                );
-              })}
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {VIDEO_PRESETS.map((preset) => {
+              const isActive = activePreset === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  disabled={!videoSrc}
+                  aria-pressed={isActive}
+                  onClick={() => applyPreset(preset)}
+                  className={`px-3 py-1 rounded-full border font-label text-[12px] font-semibold transition-colors duration-state-change whitespace-nowrap disabled:opacity-45 ${
+                    isActive && videoSrc
+                      ? 'bg-light-primary text-white border-light-primary'
+                      : 'bg-white text-light-on-surface-variant border-light-outline-variant hover:bg-light-surface-container-low hover:text-light-on-surface'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+            {videoSrc && activePreset === 'auto' && (
+              <span className="px-2.5 py-1 rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-[11px] font-medium">
+                Auto-Detected
+              </span>
+            )}
+          </div>
 
-            {/* Sliders */}
-            <div className="flex flex-col gap-gutter-md">
-              <label className="flex flex-col gap-gutter-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-body text-label-md text-light-on-surface">
-                    Position X (Right Margin)
-                  </span>
-                  <span className="font-mono text-mono-sm text-light-primary tabular-nums">
-                    {settings.posX} px
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={4}
-                  max={maxPosX}
-                  step={1}
-                  value={Math.min(settings.posX, maxPosX)}
-                  onChange={(e) => handleSliderChange('posX', parseInt(e.target.value, 10))}
-                  className="studio-slider w-full"
-                />
-              </label>
-
-              <label className="flex flex-col gap-gutter-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-body text-label-md text-light-on-surface">
-                    Position Y (Bottom Margin)
-                  </span>
-                  <span className="font-mono text-mono-sm text-light-primary tabular-nums">
-                    {settings.posY} px
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={4}
-                  max={maxPosY}
-                  step={1}
-                  value={Math.min(settings.posY, maxPosY)}
-                  onChange={(e) => handleSliderChange('posY', parseInt(e.target.value, 10))}
-                  className="studio-slider w-full"
-                />
-              </label>
-
-              <label className="flex flex-col gap-gutter-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-body text-label-md text-light-on-surface">
-                    Watermark Size
-                  </span>
-                  <span className="font-mono text-mono-sm text-light-primary tabular-nums">
-                    {settings.size} px
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={20}
-                  max={maxSize}
-                  step={1}
-                  value={Math.min(settings.size, maxSize)}
-                  onChange={(e) => handleSliderChange('size', parseInt(e.target.value, 10))}
-                  className="studio-slider w-full"
-                />
-              </label>
-
-              <label className="flex flex-col gap-gutter-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-body text-label-md text-light-on-surface">
-                    Removal Strength
-                  </span>
-                  <span className="font-mono text-mono-sm text-light-primary tabular-nums">
-                    {settings.strength}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={150}
-                  step={1}
-                  value={settings.strength}
-                  onChange={(e) => handleSliderChange('strength', parseInt(e.target.value, 10))}
-                  className="studio-slider w-full"
-                />
-              </label>
-
-              <div className="flex flex-wrap items-center justify-between gap-gutter-sm pt-1">
-                <label className="inline-flex items-center gap-gutter-xs cursor-pointer font-body text-body-sm text-light-on-surface-variant hover:text-light-on-surface">
-                  <input
-                    type="checkbox"
-                    checked={settings.smoothSeam}
-                    onChange={(e) =>
-                      setSettings((prev) => ({ ...prev, smoothSeam: e.target.checked }))
-                    }
-                    className="w-4 h-4 rounded-sm border-light-outline text-light-primary accent-light-primary focus-visible:ring-2 focus-visible:ring-light-primary"
-                  />
-                  <span>Smooth video compression halos</span>
-                </label>
-
-                <label className="inline-flex items-center gap-gutter-xs cursor-pointer font-body text-body-sm text-light-on-surface-variant hover:text-light-on-surface">
-                  <input
-                    type="checkbox"
-                    checked={showReticle}
-                    onChange={(e) => setShowReticle(e.target.checked)}
-                    className="w-4 h-4 rounded-sm border-light-outline text-light-secondary accent-light-secondary focus-visible:ring-2 focus-visible:ring-light-secondary"
-                  />
-                  <span>Show target box</span>
-                </label>
+          <div className="flex flex-col gap-3">
+            <label className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-light-on-surface-variant">
+                  Position X (Right)
+                </span>
+                <span className="font-mono text-[12px] text-light-primary tabular-nums">
+                  {settings.posX} px
+                </span>
               </div>
+              <input
+                type="range"
+                min={0}
+                max={maxPosX}
+                step={1}
+                disabled={!videoSrc}
+                value={Math.min(settings.posX, maxPosX)}
+                onChange={(e) => handleSliderChange('posX', parseInt(e.target.value, 10))}
+                className="studio-slider w-full"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-light-on-surface-variant">
+                  Position Y (Bottom)
+                </span>
+                <span className="font-mono text-[12px] text-light-primary tabular-nums">
+                  {settings.posY} px
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={maxPosY}
+                step={1}
+                disabled={!videoSrc}
+                value={Math.min(settings.posY, maxPosY)}
+                onChange={(e) => handleSliderChange('posY', parseInt(e.target.value, 10))}
+                className="studio-slider w-full"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-light-on-surface-variant">
+                  Watermark Size
+                </span>
+                <span className="font-mono text-[12px] text-light-primary tabular-nums">
+                  {settings.size} px
+                </span>
+              </div>
+              <input
+                type="range"
+                min={20}
+                max={maxSize}
+                step={1}
+                disabled={!videoSrc}
+                value={Math.min(settings.size, maxSize)}
+                onChange={(e) => handleSliderChange('size', parseInt(e.target.value, 10))}
+                className="studio-slider w-full"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-light-on-surface-variant">
+                  Removal Strength
+                </span>
+                <span className="font-mono text-[12px] text-light-primary tabular-nums">
+                  {settings.strength}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={150}
+                step={1}
+                disabled={!videoSrc}
+                value={settings.strength}
+                onChange={(e) => handleSliderChange('strength', parseInt(e.target.value, 10))}
+                className="studio-slider w-full"
+              />
+            </label>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <label className="inline-flex items-center gap-1.5 cursor-pointer font-body text-[13px] text-light-on-surface-variant hover:text-light-on-surface">
+                <input
+                  type="checkbox"
+                  disabled={!videoSrc}
+                  checked={settings.smoothSeam}
+                  onChange={(e) =>
+                    setSettings((prev) => ({ ...prev, smoothSeam: e.target.checked }))
+                  }
+                  className="w-3.5 h-3.5 rounded-[3px] border-light-outline accent-light-primary disabled:opacity-45"
+                />
+                <span>Smooth edge seam</span>
+              </label>
+
+              <label className="inline-flex items-center gap-1.5 cursor-pointer font-body text-[13px] text-light-on-surface-variant hover:text-light-on-surface">
+                <input
+                  type="checkbox"
+                  disabled={!videoSrc}
+                  checked={showReticle}
+                  onChange={(e) => setShowReticle(e.target.checked)}
+                  className="w-3.5 h-3.5 rounded-[3px] border-light-outline accent-light-secondary disabled:opacity-45"
+                />
+                <span>Show target box</span>
+              </label>
             </div>
+          </div>
 
-            {/* Video Export Card & Progress Controls */}
-            <div className="pt-gutter-sm border-t border-light-outline-variant flex flex-col gap-gutter-sm">
-              {exportProgress.status === 'processing' || exportProgress.status === 'preparing' || exportProgress.status === 'finishing' ? (
-                <div className="flex flex-col gap-gutter-sm p-gutter-md rounded-md bg-light-surface-container-low border border-light-outline-variant">
-                  <div className="flex items-center justify-between">
-                    <span className="font-headline text-title-md text-light-on-surface">
-                      {exportProgress.status === 'preparing'
-                        ? 'Preparing video stream…'
-                        : exportProgress.status === 'finishing'
-                          ? 'Finalizing video file…'
-                          : `Exporting frame-by-frame (${exportProgress.percent}%)`}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleCancelExport}
-                      className="inline-flex items-center gap-1 text-light-error font-body text-label-md hover:underline"
-                    >
-                      <XCircle className="w-4 h-4" aria-hidden="true" />
-                      <span>Cancel</span>
-                    </button>
-                  </div>
-
-                  {/* Progress bar */}
-                  <div className="w-full h-2.5 rounded-full bg-light-surface-container-high overflow-hidden">
-                    <div
-                      className="h-full bg-light-primary transition-all duration-150 ease-out"
-                      style={{ width: `${exportProgress.percent}%` }}
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between text-mono-sm font-mono text-light-on-surface-variant tabular-nums">
-                    <span>
-                      {formatDuration(exportProgress.currentTime)} / {formatDuration(exportProgress.totalTime)}
-                    </span>
-                    <span>100% Client-Side Encoding</span>
-                  </div>
-                </div>
-              ) : exportProgress.status === 'completed' ? (
-                <div className="flex flex-col gap-gutter-sm">
+          <div className="pt-3 border-t border-light-outline-variant flex flex-col gap-2">
+            {exportProgress.status === 'processing' ||
+            exportProgress.status === 'preparing' ||
+            exportProgress.status === 'finishing' ? (
+              <div className="flex flex-col gap-2 p-3 rounded-sm bg-white border border-light-outline-variant">
+                <div className="flex items-center justify-between text-[13px]">
+                  <span className="font-headline font-semibold text-light-on-surface">
+                    {exportProgress.status === 'preparing'
+                      ? 'Preparing stream…'
+                      : exportProgress.status === 'finishing'
+                        ? 'Finalizing video…'
+                        : `Exporting (${exportProgress.percent}%)`}
+                  </span>
                   <button
                     type="button"
-                    onClick={handleDownloadExport}
-                    className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded-md bg-light-secondary text-light-on-secondary font-body text-label-lg hover:opacity-90 transition-opacity duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary focus-visible:ring-offset-2"
+                    onClick={handleCancelExport}
+                    className="inline-flex items-center gap-1 text-light-error font-label text-[12px] font-semibold hover:underline"
                   >
-                    <Download className="w-5 h-5" aria-hidden="true" />
-                    <span>Download Clean Video ({exportProgress.outputFormat?.toUpperCase()})</span>
+                    <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Cancel</span>
                   </button>
-
-                  <div className="flex flex-col items-center gap-0.5 text-center">
-                    <p className="font-mono text-mono-sm text-light-secondary tabular-nums">
-                      {exportProgress.outputName} · {exportProgress.outputBytes ? formatBytes(exportProgress.outputBytes) : ''}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExportProgress({
-                          status: 'idle',
-                          percent: 0,
-                          currentTime: 0,
-                          totalTime: 0,
-                        })
-                      }
-                      className="text-body-sm text-light-primary hover:underline mt-1"
-                    >
-                      Export again with new calibration
-                    </button>
-                  </div>
                 </div>
-              ) : (
+
+                <div className="w-full h-1.5 rounded-full bg-light-outline-variant/60 overflow-hidden">
+                  <div
+                    className="h-full bg-light-primary transition-all duration-150"
+                    style={{ width: `${exportProgress.percent}%` }}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between font-mono text-[11px] text-light-on-surface-variant tabular-nums">
+                  <span>
+                    {formatDuration(exportProgress.currentTime)} / {formatDuration(exportProgress.totalTime)}
+                  </span>
+                  <span>Local encoding</span>
+                </div>
+              </div>
+            ) : exportProgress.status === 'completed' ? (
+              <div className="flex flex-col gap-1.5">
                 <button
                   type="button"
-                  onClick={handleStartExport}
-                  disabled={!videoSrc || !metadata}
-                  className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded-md bg-light-primary text-light-on-primary font-body text-label-lg hover:bg-light-primary-container disabled:opacity-50 transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2"
+                  onClick={handleDownloadExport}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-sm bg-light-secondary text-white font-label text-[14px] font-semibold hover:opacity-90 transition-opacity"
                 >
-                  <Download className="w-5 h-5" aria-hidden="true" />
-                  <span>Process &amp; Export Cleaned Video</span>
+                  <Download className="w-4 h-4" aria-hidden="true" />
+                  <span>Download Clean Video ({exportProgress.outputFormat?.toUpperCase()})</span>
                 </button>
-              )}
-
-              {exportProgress.status === 'error' && (
-                <p className="font-body text-body-sm text-light-error text-center">
-                  {exportProgress.errorMessage || 'Export failed. Please try again.'}
+                <p className="font-mono text-[11px] text-light-secondary text-center tabular-nums">
+                  {exportProgress.outputName} ·{' '}
+                  {exportProgress.outputBytes ? formatBytes(exportProgress.outputBytes) : ''}
+                  {exportProgress.preservedAudio === false ? ' · No audio track detected' : ''}
                 </p>
-              )}
-            </div>
-
-            {/* Honest Technical Limitations & Browser Notes */}
-            <div className="p-gutter-sm rounded-sm bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1.5 text-body-sm text-light-on-surface-variant">
-              <div className="flex items-center gap-gutter-xs text-light-on-surface font-headline text-label-md">
-                <Info className="w-4 h-4 text-light-primary shrink-0" aria-hidden="true" />
-                <span>Browser Video Processing Details</span>
               </div>
-              <ul className="list-disc list-inside space-y-1 text-xs">
-                <li>
-                  <strong>Output Format:</strong> {bestMime.label} (determined by your browser&apos;s MediaRecorder codec support).
-                </li>
-                <li>
-                  <strong>Audio Track:</strong> Preserved where allowed by your browser via WebAudio/captureStream routing. Never uploaded.
-                </li>
-                <li>
-                  <strong>Processing Speed:</strong> Real-time frame processing (runs at playback speed locally).
-                </li>
-                <li>
-                  <strong>Engine:</strong> HTML5 Canvas edge-aware Laplace inpainting with MediaRecorder (WebCodecs support: {webCodecsAvailable ? 'Active' : 'Fallback mode'}).
-                </li>
-              </ul>
+            ) : (
+              <button
+                type="button"
+                onClick={handleStartExport}
+                disabled={!videoSrc || !metadata}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-sm bg-light-primary-container text-white font-label text-[14px] font-semibold hover:bg-light-primary disabled:opacity-45 disabled:cursor-not-allowed transition-colors duration-state-change"
+              >
+                <Download className="w-4 h-4" aria-hidden="true" />
+                <span>Process &amp; Export Clean Video</span>
+              </button>
+            )}
+
+            {exportProgress.status === 'error' && (
+              <p className="font-body text-[12px] text-light-error text-center">
+                {exportProgress.errorMessage || 'Export failed.'}
+              </p>
+            )}
+          </div>
+
+          <div className="p-2.5 rounded-sm bg-white border border-light-outline-variant flex flex-col gap-1 text-[12px] leading-[17px] text-light-on-surface-variant">
+            <div className="flex items-center gap-1.5 text-light-on-surface font-label font-semibold">
+              <Info className="w-3.5 h-3.5 text-light-primary shrink-0" aria-hidden="true" />
+              <span>Browser Video Notes</span>
             </div>
-          </article>
-        </div>
+            <p>
+              Exports as <strong className="text-light-on-surface">{bestMime.label}</strong> at
+              real-time playback speed using inverse alpha unblending (WebCodecs:{' '}
+              {webCodecsAvailable ? 'available' : 'fallback'}). Audio is preserved where browser
+              capture allows; HEVC/ProRes MOV files may require H.264/WebM.
+            </p>
+          </div>
+        </article>
       </div>
     </div>
   );

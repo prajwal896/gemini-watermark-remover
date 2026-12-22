@@ -1,7 +1,11 @@
 import {
-  applyWatermarkHealingToContext,
+  applyWatermarkRemovalToContext,
+  autoDetectWatermark,
   BASE_SPARKLE_ALPHA,
+  computeTargetRegion,
   drawSparkle,
+  getDimensionPreset,
+  type DetectionResult,
   type WatermarkSettings,
 } from './watermark';
 
@@ -120,6 +124,178 @@ export async function inspectVideoAudio(video: HTMLVideoElement): Promise<boolea
   return true; // Assume present until audio capture is attempted
 }
 
+export interface VideoDetectionResult extends DetectionResult {
+  framesSampled: number;
+  framesDetected: number;
+}
+
+function medianOf(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+}
+
+/**
+ * Samples multiple decoded frames across a video (avoiding blank/fade-in t=0 frames),
+ * runs autoDetectWatermark on each, and returns the median (posX, posY, size) with best confidence.
+ */
+export async function detectWatermarkOnVideo(
+  videoUrl: string,
+  fallbackWidth = 0,
+  fallbackHeight = 0,
+): Promise<VideoDetectionResult> {
+  const video = document.createElement('video');
+  video.src = videoUrl;
+  video.muted = true;
+  video.playsInline = true;
+  video.crossOrigin = 'anonymous';
+  video.preload = 'auto';
+
+  const cleanup = () => {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  };
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error('metadata timeout')), 6000);
+      video.onloadedmetadata = () => {
+        window.clearTimeout(timer);
+        resolve();
+      };
+      video.onerror = () => {
+        window.clearTimeout(timer);
+        reject(new Error('video decode error'));
+      };
+    });
+
+    const w = video.videoWidth || fallbackWidth;
+    const h = video.videoHeight || fallbackHeight;
+    const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+
+    if (!w || !h) {
+      const preset = getDimensionPreset(fallbackWidth, fallbackHeight);
+      return {
+        detected: false,
+        confidence: 0,
+        settings: preset,
+        region: computeTargetRegion(fallbackWidth, fallbackHeight, preset),
+        framesSampled: 0,
+        framesDetected: 0,
+      };
+    }
+
+    const fractions = [0.12, 0.28, 0.5, 0.72, 0.88];
+    const timestamps =
+      duration > 0.35
+        ? fractions.map((f) => Math.max(0.05, Math.min(duration - 0.08, duration * f)))
+        : [0];
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) {
+      const preset = getDimensionPreset(w, h);
+      return {
+        detected: false,
+        confidence: 0,
+        settings: preset,
+        region: computeTargetRegion(w, h, preset),
+        framesSampled: 0,
+        framesDetected: 0,
+      };
+    }
+
+    const detections: DetectionResult[] = [];
+    let bestAny: DetectionResult | null = null;
+    let framesSampled = 0;
+
+    for (const ts of timestamps) {
+      const sought = await new Promise<boolean>((resolve) => {
+        let settled = false;
+        const finish = (ok: boolean) => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timer);
+          video.removeEventListener('seeked', onSeeked);
+          video.removeEventListener('loadeddata', onLoadedData);
+          resolve(ok);
+        };
+        const timer = window.setTimeout(() => finish(video.readyState >= 2), 2000);
+        const onSeeked = () => finish(true);
+        const onLoadedData = () => {
+          if (ts === 0) finish(true);
+        };
+        video.addEventListener('seeked', onSeeked);
+        video.addEventListener('loadeddata', onLoadedData);
+        try {
+          if (ts === 0 && video.readyState >= 2) {
+            finish(true);
+          } else {
+            video.currentTime = ts;
+          }
+        } catch {
+          finish(video.readyState >= 2);
+        }
+      });
+
+      if (!sought || video.readyState < 2) continue;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(video, 0, 0, w, h);
+      const det = autoDetectWatermark(canvas);
+      framesSampled++;
+
+      if (!bestAny || det.confidence > bestAny.confidence) {
+        bestAny = det;
+      }
+      if (det.detected) {
+        detections.push(det);
+      }
+    }
+
+    if (detections.length > 0) {
+      const posX = medianOf(detections.map((d) => d.settings.posX));
+      const posY = medianOf(detections.map((d) => d.settings.posY));
+      const size = medianOf(detections.map((d) => d.settings.size));
+      const bestConf = Math.max(...detections.map((d) => d.confidence));
+      const settings = { posX, posY, size };
+      return {
+        detected: true,
+        confidence: bestConf,
+        settings,
+        region: computeTargetRegion(w, h, settings),
+        framesSampled,
+        framesDetected: detections.length,
+      };
+    }
+
+    const preset = getDimensionPreset(w, h);
+    return {
+      detected: false,
+      confidence: bestAny?.confidence ?? 0,
+      settings: preset,
+      region: computeTargetRegion(w, h, preset),
+      framesSampled,
+      framesDetected: 0,
+    };
+  } catch {
+    const preset = getDimensionPreset(fallbackWidth, fallbackHeight);
+    return {
+      detected: false,
+      confidence: 0,
+      settings: preset,
+      region: computeTargetRegion(fallbackWidth, fallbackHeight, preset),
+      framesSampled: 0,
+      framesDetected: 0,
+    };
+  } finally {
+    cleanup();
+  }
+}
+
 /**
  * Generates an in-memory 3-second animated sample video (with a bottom-right Gemini sparkle watermark)
  * so users can test video watermark removal immediately with one click.
@@ -142,6 +318,7 @@ export async function generateSampleVideo(): Promise<{ file: File; objectUrl: st
 
   const recorder = new MediaRecorder(stream, {
     mimeType: bestMime.mimeType,
+    videoBitsPerSecond: 6000000,
   });
 
   recorder.ondataavailable = (e) => {
@@ -195,8 +372,8 @@ export async function generateSampleVideo(): Promise<{ file: File; objectUrl: st
     ctx.closePath();
     ctx.fill();
 
-    // Simulated bottom-right watermark (size 48, margin 24)
-    drawSparkle(ctx, w - 48, h - 48, 24, BASE_SPARKLE_ALPHA);
+    // Simulated bottom-right watermark (48px template, 32px margin)
+    drawSparkle(ctx, w - 32 - 24, h - 32 - 24, 24, BASE_SPARKLE_ALPHA);
 
     // Subtle frame timestamp counter for visual proof of motion
     ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
@@ -433,7 +610,7 @@ export class VideoExportSession {
 
       if (!video.paused && !video.ended) {
         ctx.drawImage(video, 0, 0, width, height);
-        applyWatermarkHealingToContext(ctx, width, height, this.settings);
+        applyWatermarkRemovalToContext(ctx, width, height, this.settings);
 
         const current = video.currentTime;
         const pct = Math.min(99, Math.round((current / duration) * 100));

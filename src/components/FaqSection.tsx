@@ -5,35 +5,34 @@ export function FaqSection() {
   return (
     <section
       id="faq"
-      className="bg-light-surface-container-low border-y border-light-outline-variant py-section"
+      className="max-w-[1200px] mx-auto px-6 py-14 border-t border-light-outline-variant"
     >
-      <div className="max-w-4xl mx-auto px-page-margin">
-        <h2 className="font-headline text-headline-lg text-light-on-surface mb-gutter-lg text-balance">
+      <div className="mb-6">
+        <span className="block font-mono text-[12px] uppercase tracking-[0.06em] text-light-primary mb-2">
+          FAQ
+        </span>
+        <h2 className="font-headline text-[28px] leading-[34px] font-bold tracking-[-0.02em] text-light-on-surface">
           Frequently Asked Questions
         </h2>
+      </div>
 
-        <div className="flex flex-col gap-gutter-sm">
-          {FAQ_ITEMS.map((item) => (
-            <details
-              key={item.id}
-              open={item.defaultOpen}
-              className="group rounded-md bg-light-surface-container-lowest border border-light-outline-variant"
-            >
-              <summary className="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md cursor-pointer list-none font-body text-title-md text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-md">
-                <span>{item.question}</span>
-                <ChevronDown
-                  className="w-5 h-5 shrink-0 text-light-on-surface-variant transition-transform duration-state-change group-open:rotate-180"
-                  aria-hidden="true"
-                />
-              </summary>
-              <div className="px-gutter-lg pb-gutter-md pt-gutter-sm border-t border-light-outline-variant">
-                <p className="font-body text-body-md text-light-on-surface-variant text-pretty">
-                  {item.answer}
-                </p>
-              </div>
-            </details>
-          ))}
-        </div>
+      <div className="rounded-md bg-white border border-light-outline-variant divide-y divide-light-outline-variant overflow-hidden">
+        {FAQ_ITEMS.map((item) => (
+          <details key={item.id} open={item.defaultOpen} className="group">
+            <summary className="flex items-center justify-between gap-4 px-6 py-4 cursor-pointer list-none font-headline text-[16px] leading-[22px] font-semibold text-light-on-surface hover:bg-light-surface-container-low/50 transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary">
+              <span>{item.question}</span>
+              <ChevronDown
+                className="w-4 h-4 shrink-0 text-light-on-surface-variant transition-transform duration-state-change group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+            <div className="px-6 pb-4 pt-1">
+              <p className="font-body text-[14px] leading-[22px] text-light-on-surface-variant max-w-[78ch]">
+                {item.answer}
+              </p>
+            </div>
+          </details>
+        ))}
       </div>
     </section>
   );
