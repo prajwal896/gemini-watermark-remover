@@ -138,36 +138,21 @@ function getMaskAlphaData(rw: number, rh: number): Uint8ClampedArray | null {
 }
 
 /**
- * Performs mathematical inverse alpha unblending in the bottom-right target region.
- * Uses the exact antialiased sparkle mask to invert C_obs = a*255 + (1-a)*C_orig.
+ * Performs mathematical inverse alpha unblending directly on a CanvasRenderingContext2D.
+ * Highly optimized for per-frame processing in video playback and export.
  */
-export function applyAlphaUnblend(
-  originalCanvas: HTMLCanvasElement,
-  cleanedCanvas: HTMLCanvasElement,
+export function applyAlphaUnblendToContext(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
   settings: WatermarkSettings,
 ): TargetRegion {
-  const w = originalCanvas.width;
-  const h = originalCanvas.height;
   const region = computeTargetRegion(w, h, settings);
-
-  if (!w || !h) return region;
-
-  if (cleanedCanvas.width !== w || cleanedCanvas.height !== h) {
-    cleanedCanvas.width = w;
-    cleanedCanvas.height = h;
-  }
-
-  const cCtx = cleanedCanvas.getContext('2d', { willReadFrequently: true });
-  if (!cCtx) return region;
-
-  cCtx.clearRect(0, 0, w, h);
-  cCtx.drawImage(originalCanvas, 0, 0);
-
   const strengthFactor = settings.strength / 100;
   const { rx, ry, rw, rh } = region;
 
   if (rw > 0 && rh > 0 && strengthFactor > 0) {
-    const imgData = cCtx.getImageData(rx, ry, rw, rh);
+    const imgData = ctx.getImageData(rx, ry, rw, rh);
     const data = imgData.data;
     const maskData = getMaskAlphaData(rw, rh);
 
@@ -186,7 +171,7 @@ export function applyAlphaUnblend(
         }
       }
 
-      // Optional subtle seam-smoothing pass for JPEG/WebP compression halos along the star edge
+      // Optional subtle seam-smoothing pass for JPEG/video compression halos along the star edge
       if (settings.smoothSeam && rw > 2 && rh > 2) {
         const copy = new Uint8ClampedArray(data);
         for (let y = 1; y < rh - 1; y++) {
@@ -210,11 +195,38 @@ export function applyAlphaUnblend(
         }
       }
 
-      cCtx.putImageData(imgData, rx, ry);
+      ctx.putImageData(imgData, rx, ry);
     }
   }
 
   return region;
+}
+
+/**
+ * Performs mathematical inverse alpha unblending in the bottom-right target region.
+ * Uses the exact antialiased sparkle mask to invert C_obs = a*255 + (1-a)*C_orig.
+ */
+export function applyAlphaUnblend(
+  originalCanvas: HTMLCanvasElement,
+  cleanedCanvas: HTMLCanvasElement,
+  settings: WatermarkSettings,
+): TargetRegion {
+  const w = originalCanvas.width;
+  const h = originalCanvas.height;
+  if (!w || !h) return computeTargetRegion(w, h, settings);
+
+  if (cleanedCanvas.width !== w || cleanedCanvas.height !== h) {
+    cleanedCanvas.width = w;
+    cleanedCanvas.height = h;
+  }
+
+  const cCtx = cleanedCanvas.getContext('2d', { willReadFrequently: true });
+  if (!cCtx) return computeTargetRegion(w, h, settings);
+
+  cCtx.clearRect(0, 0, w, h);
+  cCtx.drawImage(originalCanvas, 0, 0);
+
+  return applyAlphaUnblendToContext(cCtx, w, h, settings);
 }
 
 function clampByte(value: number): number {
@@ -271,12 +283,14 @@ export function renderMainStage(
 export function renderCornerLoupes(
   beforeCanvas: HTMLCanvasElement,
   afterCanvas: HTMLCanvasElement,
-  originalCanvas: HTMLCanvasElement,
-  cleanedCanvas: HTMLCanvasElement,
+  originalSource: CanvasImageSource,
+  cleanedSource: CanvasImageSource,
   region: TargetRegion,
+  sourceWidth?: number,
+  sourceHeight?: number,
 ): void {
-  const w = originalCanvas.width;
-  const h = originalCanvas.height;
+  const w = sourceWidth ?? (originalSource as HTMLCanvasElement).width ?? 0;
+  const h = sourceHeight ?? (originalSource as HTMLCanvasElement).height ?? 0;
   if (!w || !h) return;
 
   const pad = Math.max(12, Math.round(Math.max(region.rw, region.rh) * 0.3));
@@ -295,8 +309,8 @@ export function renderCornerLoupes(
   aCtx.imageSmoothingEnabled = false;
 
   if (sw > 0 && sh > 0) {
-    bCtx.drawImage(originalCanvas, sx, sy, sw, sh, 0, 0, beforeCanvas.width, beforeCanvas.height);
-    aCtx.drawImage(cleanedCanvas, sx, sy, sw, sh, 0, 0, afterCanvas.width, afterCanvas.height);
+    bCtx.drawImage(originalSource, sx, sy, sw, sh, 0, 0, beforeCanvas.width, beforeCanvas.height);
+    aCtx.drawImage(cleanedSource, sx, sy, sw, sh, 0, 0, afterCanvas.width, afterCanvas.height);
   }
 }
 

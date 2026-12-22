@@ -42,21 +42,21 @@ export interface HowItWorksStep {
 export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
   {
     step: 'Step 01',
-    title: 'Local Canvas Decode',
+    title: 'Local Browser Decode',
     description:
-      'Your PNG, JPG, or WebP file is read directly into an in-memory HTML5 Canvas. No network request is ever made.',
+      'Your PNG, JPG, WebP image or MP4, WebM, MOV video is read directly into an in-memory HTML5 Canvas and video pipeline. No network request is ever made.',
   },
   {
     step: 'Step 02',
     title: 'Inverse Alpha Unblending',
     description:
-      'Adjust position, size, and strength sliders while inspecting the 4× corner loupe to subtract the exact sparkle mask.',
+      'Adjust position, size, and strength sliders while inspecting the 4× corner loupe to subtract the exact sparkle mask frame-by-frame.',
   },
   {
     step: 'Step 03',
-    title: 'Lossless PNG Export',
+    title: 'Lossless & Real-Time Export',
     description:
-      'Export the cleaned image as an uncompressed PNG at its exact original width and height—free, unlimited, and watermark-free.',
+      'Export cleaned images as lossless PNGs at original resolution, or export cleaned videos as WebM/MP4 with audio preservation—free, private, and watermark-free.',
   },
 ];
 
@@ -68,11 +68,11 @@ export interface SeoArticle {
 export const SEO_ARTICLES: SeoArticle[] = [
   {
     title: 'Why Mathematical Alpha Unblending Beats AI Inpainting',
-    body: 'Most online watermark removers rely on generative AI inpainting, which erases the corner and hallucinates replacement pixels—often leaving smudges or mismatched textures. Because Gemini and Nano Banana imprint their four-pointed sparkle mark using semi-transparent alpha compositing, the original artwork remains intact underneath. By solving the inverse alpha equation pixel-by-pixel, SparkleClear recovers true underlying colors with zero blur.',
+    body: 'Most online watermark removers rely on generative AI inpainting, which erases the corner and hallucinates replacement pixels—often leaving smudges, jitter, or mismatched textures across video frames. Because Gemini, Veo, Flow, and Nano Banana imprint their four-pointed sparkle mark using semi-transparent alpha compositing, the original artwork remains intact underneath. By solving the inverse alpha equation pixel-by-pixel, SparkleClear recovers true underlying colors with zero blur.',
   },
   {
-    title: 'Built for Gemini, Nano Banana & Imagen Images',
-    body: 'Whether you are exporting concept art from Google Gemini, testing Nano Banana generations, or preparing Imagen 3 renders for a design portfolio, the bottom-right sparkle badge can shift slightly depending on aspect ratio and crop. Our live Position X, Position Y, Size, and Removal Strength sliders let you calibrate the mask to any resolution and verify the result in the 4× corner loupe before downloading.',
+    title: 'Built for Gemini, Veo, Flow & Nano Banana Media',
+    body: 'Whether you are exporting concept art from Google Gemini, editing Veo/Flow AI video generations, testing Nano Banana prompts, or preparing Imagen 3 renders, the bottom-right sparkle badge can shift slightly depending on aspect ratio and crop. Our live Position X, Position Y, Size, and Removal Strength sliders let you calibrate the mask precisely for both still images and moving videos, verified in the 4× corner loupe before downloading.',
   },
 ];
 
@@ -86,27 +86,27 @@ export interface FaqItem {
 export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'privacy',
-    question: 'Are my images uploaded to any server?',
+    question: 'Are my images or videos uploaded to any server?',
     answer:
-      "No. All image decoding, alpha unblending, and PNG rendering happen 100% locally in your browser's memory. Your files never leave your device.",
+      "No. All image decoding, video frame rendering, alpha unblending, and export encoding happen 100% locally in your browser's memory. Your files never leave your device.",
     defaultOpen: true,
   },
   {
     id: 'formats',
-    question: 'Which image formats and resolutions are supported?',
+    question: 'Which image and video formats are supported?',
     answer:
-      'You can upload or drag-and-drop PNG, JPG, and WebP images of any resolution. The cleaned output is always exported as a lossless PNG at the exact original pixel dimensions.',
+      'You can upload PNG, JPG, and WebP images of any resolution, as well as MP4, WebM, and MOV videos (including Gemini, Veo, and Flow clips). Cleaned images export as lossless PNGs; cleaned videos export in browser-supported WebM or MP4 format with audio preserved.',
   },
   {
     id: 'sliders',
     question: 'Why include sliders for position, size, and strength?',
     answer:
-      'Different Gemini and Nano Banana aspect ratios place the sparkle watermark at slightly different margins or scales. The sliders let you align the unblending mask precisely while watching the 4× corner loupe.',
+      'Different Gemini, Veo, and Nano Banana aspect ratios place the sparkle watermark at slightly different margins or scales. The sliders let you align the unblending mask precisely while watching the 4× corner loupe.',
   },
   {
     id: 'pricing',
     question: 'Is this tool free and does it require an account?',
     answer:
-      'Yes, SparkleClear is completely free to use with no signup, no daily credit limits, and no secondary watermarks added to your downloads.',
+      'Yes, SparkleClear is completely free to use for both images and videos with no signup, no daily credit limits, and no secondary watermarks added to your downloads.',
   },
 ];

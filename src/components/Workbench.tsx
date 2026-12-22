@@ -11,12 +11,15 @@ import {
 import {
   CloudUpload,
   Download,
+  Film,
+  Image as ImageIcon,
   MoveHorizontal,
   RotateCcw,
   ShieldCheck,
   Upload,
 } from 'lucide-react';
 import { MODEL_PRESETS, type ModelPreset } from '../data/content';
+import { VideoWorkbench } from './VideoWorkbench';
 import {
   applyAlphaUnblend,
   computeTargetRegion,
@@ -48,6 +51,7 @@ export function Workbench() {
   const cleanedCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const draggingSplitRef = useRef(false);
 
+  const [mediaMode, setMediaMode] = useState<'image' | 'video'>('image');
   const [previewMode, setPreviewMode] = useState<PreviewMode>('cleaned');
   const [splitPercent, setSplitPercent] = useState<number>(50);
   const [settings, setSettings] = useState<WatermarkSettings>(DEFAULT_SETTINGS);
@@ -295,14 +299,58 @@ export function Workbench() {
         </h1>
 
         <p className="font-body text-body-lg text-light-on-surface-variant text-pretty max-w-prose">
-          Drop any PNG, JPG, or WebP image to strip the bottom-right sparkle watermark directly in
-          your browser using mathematical alpha unblending—no blurry AI inpainting and no files sent
-          to a server.
+          Drop any PNG, JPG, WebP image or MP4, WebM, MOV video to strip the bottom-right sparkle
+          watermark directly in your browser using mathematical alpha unblending—no blurry AI
+          inpainting and no files sent to a server.
         </p>
       </div>
 
-      {/* Two-Column Studio Workbench */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+      {/* Mode Switch: Image vs Video Workbench */}
+      <div className="flex items-center gap-gutter-sm mb-gutter-lg">
+        <div
+          role="tablist"
+          aria-label="Media format switch"
+          className="inline-flex items-center p-1 rounded-md bg-light-surface-container border border-light-outline-variant gap-1"
+        >
+          <button
+            role="tab"
+            type="button"
+            aria-selected={mediaMode === 'image'}
+            onClick={() => setMediaMode('image')}
+            className={`inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-sm font-body text-label-lg transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary ${
+              mediaMode === 'image'
+                ? 'bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant shadow-xs'
+                : 'text-light-on-surface-variant hover:text-light-on-surface'
+            }`}
+          >
+            <ImageIcon className="w-4 h-4 text-light-primary" aria-hidden="true" />
+            <span>Image Mode</span>
+          </button>
+          <button
+            role="tab"
+            type="button"
+            aria-selected={mediaMode === 'video'}
+            onClick={() => setMediaMode('video')}
+            className={`inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-sm font-body text-label-lg transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary ${
+              mediaMode === 'video'
+                ? 'bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant shadow-xs'
+                : 'text-light-on-surface-variant hover:text-light-on-surface'
+            }`}
+          >
+            <Film className="w-4 h-4 text-light-secondary" aria-hidden="true" />
+            <span>Video Mode</span>
+            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm">
+              Veo / Flow
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {mediaMode === 'video' ? (
+        <VideoWorkbench />
+      ) : (
+        /* Two-Column Studio Workbench */
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
         {/* Left Column: Dropzone & Before/After Preview Canvas */}
         <div className="lg:col-span-7 flex flex-col gap-gutter-md">
           <div className="rounded-md bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden">
@@ -684,6 +732,7 @@ export function Workbench() {
           </article>
         </div>
       </div>
-    </section>
+    )}
+  </section>
   );
 }

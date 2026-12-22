@@ -97,18 +97,18 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Are my images uploaded to any server?",
+            "name": "Are my images or videos uploaded to any server?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. All image decoding, alpha unblending, and PNG rendering happen 100% locally in your browser's memory. Your files never leave your device."
+              "text": "No. All image decoding, video frame rendering, alpha unblending, and export encoding happen 100% locally in your browser's memory. Your files never leave your device."
             }
           },
           {
             "@type": "Question",
-            "name": "Which image formats and resolutions are supported?",
+            "name": "Which image and video formats are supported?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "You can upload or drag-and-drop PNG, JPG, and WebP images of any resolution. The cleaned output is always exported as a lossless PNG at the exact original pixel dimensions."
+              "text": "You can upload PNG, JPG, and WebP images of any resolution, as well as MP4, WebM, and MOV videos (including Gemini, Veo, and Flow clips). Cleaned images export as lossless PNGs; cleaned videos export in browser-supported WebM or MP4 format with audio preserved."
             }
           },
           {
@@ -116,7 +116,7 @@
             "name": "Why include sliders for position, size, and strength?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Different Gemini and Nano Banana aspect ratios place the sparkle watermark at slightly different margins or scales. The sliders let you align the unblending mask precisely while watching the 4× corner loupe."
+              "text": "Different Gemini, Veo, and Nano Banana aspect ratios place the sparkle watermark at slightly different margins or scales. The sliders let you align the unblending mask precisely while watching the 4× corner loupe."
             }
           },
           {
@@ -124,7 +124,7 @@
             "name": "Is this tool free and does it require an account?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes, SparkleClear is completely free to use with no signup, no daily credit limits, and no secondary watermarks added to your downloads."
+              "text": "Yes, SparkleClear is completely free to use for both images and videos with no signup, no daily credit limits, and no secondary watermarks added to your downloads."
             }
           }
         ]
