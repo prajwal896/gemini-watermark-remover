@@ -40,7 +40,7 @@ export function SupportSection() {
             </div>
             <h2 className="font-headline text-headline-md text-light-on-surface">Star on GitHub</h2>
             <p className="font-body text-body-md text-light-on-surface-variant text-pretty">
-              Verify the client-side alpha-unblending source code, report edge cases, or fork the
+              Verify the client-side watermark-healing source code, report edge cases, or fork the
               project for your own workflow.
             </p>
           </div>

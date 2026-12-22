@@ -48,9 +48,9 @@ export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
   },
   {
     step: 'Step 02',
-    title: 'Inverse Alpha Unblending',
+    title: 'Edge-Aware Inpaint Healing',
     description:
-      'Adjust position, size, and strength sliders while inspecting the 4× corner loupe to subtract the exact sparkle mask frame-by-frame.',
+      'Adjust position, size, and strength sliders while inspecting the 4× corner loupe. A dilated sparkle mask replaces 100% of the watermarked region via gradient-preserving Laplace harmonic inpainting.',
   },
   {
     step: 'Step 03',
@@ -67,12 +67,12 @@ export interface SeoArticle {
 
 export const SEO_ARTICLES: SeoArticle[] = [
   {
-    title: 'Why Mathematical Alpha Unblending Beats AI Inpainting',
-    body: 'Most online watermark removers rely on generative AI inpainting, which erases the corner and hallucinates replacement pixels—often leaving smudges, jitter, or mismatched textures across video frames. Because Gemini, Veo, Flow, and Nano Banana imprint their four-pointed sparkle mark using semi-transparent alpha compositing, the original artwork remains intact underneath. By solving the inverse alpha equation pixel-by-pixel, SparkleClear recovers true underlying colors with zero blur.',
+    title: 'Why Gradient-Preserving Inpainting Beats Naive Subtraction',
+    body: 'Naive pixel subtraction tries to invert a fixed watermark opacity formula—which often fails on compressed JPGs, WebPs, or video frames and leaves a dark sparkle ghost or dotted edge halo. SparkleClear instead dilates the sparkle mask past every anti-aliased edge and compression halo, replaces 100% of masked pixels using 8-directional boundary seeding and Laplace harmonic diffusion, and feathers strictly into clean background pixels—recovering smooth skies, gradients, and dusk ridges without dark outlines.',
   },
   {
     title: 'Built for Gemini, Veo, Flow & Nano Banana Media',
-    body: 'Whether you are exporting concept art from Google Gemini, editing Veo/Flow AI video generations, testing Nano Banana prompts, or preparing Imagen 3 renders, the bottom-right sparkle badge can shift slightly depending on aspect ratio and crop. Our live Position X, Position Y, Size, and Removal Strength sliders let you calibrate the mask precisely for both still images and moving videos, verified in the 4× corner loupe before downloading.',
+    body: 'Whether you are exporting concept art from Google Gemini, editing Veo/Flow AI video generations, testing Nano Banana prompts, or preparing Imagen 3 renders, the bottom-right sparkle badge can shift slightly depending on aspect ratio and crop. Our live Position X, Position Y, Size, and Removal Strength sliders let you calibrate the dilated healing mask precisely for both still images and moving videos, verified in the 4× corner loupe before downloading.',
   },
 ];
 
@@ -88,7 +88,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'privacy',
     question: 'Are my images or videos uploaded to any server?',
     answer:
-      "No. All image decoding, video frame rendering, alpha unblending, and export encoding happen 100% locally in your browser's memory. Your files never leave your device.",
+      "No. All image decoding, video frame rendering, inpaint healing, and export encoding happen 100% locally in your browser's memory. Your files never leave your device.",
     defaultOpen: true,
   },
   {
@@ -101,7 +101,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'sliders',
     question: 'Why include sliders for position, size, and strength?',
     answer:
-      'Different Gemini, Veo, and Nano Banana aspect ratios place the sparkle watermark at slightly different margins or scales. The sliders let you align the unblending mask precisely while watching the 4× corner loupe.',
+      'Different Gemini, Veo, and Nano Banana aspect ratios place the sparkle watermark at slightly different margins or scales. The sliders let you align and dilate the healing mask precisely while watching the 4× corner loupe.',
   },
   {
     id: 'pricing',

@@ -1,8 +1,7 @@
 import {
-  applyAlphaUnblendToContext,
+  applyWatermarkHealingToContext,
   BASE_SPARKLE_ALPHA,
   drawSparkle,
-  type TargetRegion,
   type WatermarkSettings,
 } from './watermark';
 
@@ -434,7 +433,7 @@ export class VideoExportSession {
 
       if (!video.paused && !video.ended) {
         ctx.drawImage(video, 0, 0, width, height);
-        applyAlphaUnblendToContext(ctx, width, height, this.settings);
+        applyWatermarkHealingToContext(ctx, width, height, this.settings);
 
         const current = video.currentTime;
         const pct = Math.min(99, Math.round((current / duration) * 100));

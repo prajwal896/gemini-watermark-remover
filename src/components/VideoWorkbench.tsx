@@ -25,9 +25,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
-  applyAlphaUnblendToContext,
+  applyWatermarkHealingToContext,
   computeTargetRegion,
-  DEFAULT_SETTINGS,
   formatBytes,
   renderCornerLoupes,
   type PreviewMode,
@@ -54,7 +53,7 @@ const VIDEO_PRESETS: VideoPreset[] = [
   {
     id: 'veo',
     label: 'Veo / Flow (Video)',
-    settings: { posX: 28, posY: 28, size: 52, strength: 100, smoothSeam: true },
+    settings: { posX: 24, posY: 24, size: 48, strength: 100, smoothSeam: true },
   },
   {
     id: 'gemini',
@@ -89,9 +88,9 @@ export function VideoWorkbench() {
   const [previewMode, setPreviewMode] = useState<PreviewMode>('cleaned');
   const [splitPercent, setSplitPercent] = useState<number>(50);
   const [settings, setSettings] = useState<WatermarkSettings>({
-    posX: 28,
-    posY: 28,
-    size: 52,
+    posX: 24,
+    posY: 24,
+    size: 48,
     strength: 100,
     smoothSeam: true,
   });
@@ -157,11 +156,11 @@ export function VideoWorkbench() {
       ctx.drawImage(video, 0, 0, w, h);
     } else if (previewMode === 'cleaned') {
       ctx.drawImage(video, 0, 0, w, h);
-      applyAlphaUnblendToContext(ctx, w, h, settings);
+      applyWatermarkHealingToContext(ctx, w, h, settings);
     } else {
       // Split mode
       ctx.drawImage(video, 0, 0, w, h);
-      applyAlphaUnblendToContext(ctx, w, h, settings);
+      applyWatermarkHealingToContext(ctx, w, h, settings);
 
       const splitX = Math.round(w * (splitPercent / 100));
       if (splitX > 0 && oCtx) {
@@ -576,7 +575,7 @@ export function VideoWorkbench() {
                     <canvas
                       ref={mainCanvasRef}
                       className="w-full h-full block object-contain"
-                      aria-label="Live video preview with watermark unblending"
+                      aria-label="Live video preview with watermark healing"
                     />
 
                     {/* Split Divider Overlay */}
@@ -745,7 +744,7 @@ export function VideoWorkbench() {
                   Bottom-Right Loupe (4×)
                 </h2>
                 <p className="font-body text-body-sm text-light-on-surface-variant text-balance">
-                  Live frame unblending inspection
+                  Live frame healing inspection
                 </p>
               </div>
               <span className="shrink-0 px-gutter-sm py-1 rounded-sm bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm tabular-nums">
@@ -771,7 +770,7 @@ export function VideoWorkbench() {
 
               <div className="flex flex-col gap-gutter-xs">
                 <span className="font-body text-label-md text-light-secondary">
-                  After (Unblended)
+                  After (Healed)
                 </span>
                 <div className="aspect-square rounded-sm overflow-hidden border border-light-secondary bg-light-surface-container-low flex items-center justify-center">
                   <canvas
@@ -1033,7 +1032,7 @@ export function VideoWorkbench() {
                   <strong>Processing Speed:</strong> Real-time frame processing (runs at playback speed locally).
                 </li>
                 <li>
-                  <strong>Engine:</strong> HTML5 Canvas unblending with MediaRecorder (WebCodecs support: {webCodecsAvailable ? 'Active' : 'Fallback mode'}).
+                  <strong>Engine:</strong> HTML5 Canvas edge-aware Laplace inpainting with MediaRecorder (WebCodecs support: {webCodecsAvailable ? 'Active' : 'Fallback mode'}).
                 </li>
               </ul>
             </div>

@@ -25,6 +25,28 @@ export const DEFAULT_SETTINGS: WatermarkSettings = {
   smoothSeam: false,
 };
 
+function drawSparkleWithControl(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  ctrl: number,
+  alpha: number,
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+  ctx.beginPath();
+  ctx.moveTo(0, -r);
+  ctx.quadraticCurveTo(r * ctrl, -r * ctrl, r, 0);
+  ctx.quadraticCurveTo(r * ctrl, r * ctrl, 0, r);
+  ctx.quadraticCurveTo(-r * ctrl, r * ctrl, -r, 0);
+  ctx.quadraticCurveTo(-r * ctrl, -r * ctrl, 0, -r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 /**
  * Draws a four-pointed quadratic Bézier sparkle matching the Gemini / Nano Banana corner mark.
  */
@@ -35,18 +57,7 @@ export function drawSparkle(
   r: number,
   alpha: number,
 ): void {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
-  ctx.beginPath();
-  ctx.moveTo(0, -r);
-  ctx.quadraticCurveTo(r * 0.14, -r * 0.14, r, 0);
-  ctx.quadraticCurveTo(r * 0.14, r * 0.14, 0, r);
-  ctx.quadraticCurveTo(-r * 0.14, r * 0.14, -r, 0);
-  ctx.quadraticCurveTo(-r * 0.14, -r * 0.14, 0, -r);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
+  drawSparkleWithControl(ctx, cx, cy, r, 0.14, alpha);
 }
 
 /**
@@ -117,96 +128,353 @@ export function computeTargetRegion(
   return { rx, ry, rw, rh };
 }
 
-// Reused offscreen mask canvas to avoid repeated allocations during slider drags
-let cachedMaskCanvas: HTMLCanvasElement | null = null;
+// Reused offscreen mask canvas to minimize GC allocations during slider drags & video frames
+let sharedMaskCanvas: HTMLCanvasElement | null = null;
 
-function getMaskAlphaData(rw: number, rh: number): Uint8ClampedArray | null {
-  if (!cachedMaskCanvas) {
-    cachedMaskCanvas = document.createElement('canvas');
+function edt1d(
+  f: Float32Array,
+  d: Float32Array,
+  v: Int32Array,
+  z: Float32Array,
+  n: number,
+): void {
+  const INF = 1e9;
+  let k = 0;
+  v[0] = 0;
+  z[0] = -INF;
+  z[1] = INF;
+
+  for (let q = 1; q < n; q++) {
+    let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+    while (s <= z[k]) {
+      k--;
+      s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+    }
+    k++;
+    v[k] = q;
+    z[k] = s;
+    z[k + 1] = INF;
   }
-  cachedMaskCanvas.width = rw;
-  cachedMaskCanvas.height = rh;
-  const mCtx = cachedMaskCanvas.getContext('2d', { willReadFrequently: true });
-  if (!mCtx) return null;
 
-  mCtx.clearRect(0, 0, rw, rh);
-  const cx = rw / 2;
-  const cy = rh / 2;
-  const r = Math.min(rw, rh) / 2;
-  drawSparkle(mCtx, cx, cy, r, 1.0);
-  return mCtx.getImageData(0, 0, rw, rh).data;
+  k = 0;
+  for (let q = 0; q < n; q++) {
+    while (z[k + 1] < q) k++;
+    const dq = q - v[k];
+    d[q] = dq * dq + f[v[k]];
+  }
+}
+
+function computeSquaredDistanceField(
+  binaryMask: Uint8Array,
+  width: number,
+  height: number,
+): Float32Array {
+  const INF = 1e9;
+  const count = width * height;
+  const distSq = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    distSq[i] = binaryMask[i] ? 0 : INF;
+  }
+
+  const maxDim = Math.max(width, height);
+  const f = new Float32Array(maxDim);
+  const d = new Float32Array(maxDim);
+  const v = new Int32Array(maxDim);
+  const z = new Float32Array(maxDim + 1);
+
+  // Column pass
+  for (let x = 0; x < width; x++) {
+    for (let y = 0; y < height; y++) f[y] = distSq[y * width + x];
+    edt1d(f, d, v, z, height);
+    for (let y = 0; y < height; y++) distSq[y * width + x] = d[y];
+  }
+
+  // Row pass
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) f[x] = distSq[row + x];
+    edt1d(f, d, v, z, width);
+    for (let x = 0; x < width; x++) distSq[row + x] = d[x];
+  }
+
+  return distSq;
 }
 
 /**
- * Performs mathematical inverse alpha unblending directly on a CanvasRenderingContext2D.
- * Highly optimized for per-frame processing in video playback and export.
+ * Removes the bottom-right sparkle watermark directly on a CanvasRenderingContext2D using
+ * exact rasterized mask dilation, 100% solid interior replacement, outer-only clean-ring
+ * feathering, and SOR Laplace harmonic inpainting.
+ *
+ * Why there is zero residual edge halo or dark ghost:
+ * 1. Rasterizes the exact sparkle curve (slightly fuller control=0.18 to cover Gemini/Veo
+ *    shape variance) in the exact Canvas 2D coordinate space (zero 0.5px offset).
+ * 2. Computes true Euclidean distance transform (Felzenszwalb-Huttenlocher EDT) from every
+ *    anti-aliased sparkle pixel (alpha > 0).
+ * 3. Sets mask = 1.0 (100% replacement — zero blend with original watermark pixels!) for
+ *    every pixel within `dilatePx` (~25% of radius at default strength, +2px with smoothSeam).
+ * 4. Places the Hermite smoothstep feather strictly OUTSIDE `dilatePx`, blending only into
+ *    genuinely clean unmasked background pixels.
+ * 5. Seeds the hole exclusively from `mask === 0` pixels via 8-ray inverse-distance-squared
+ *    interpolation, then solves Laplace harmonic diffusion (SOR omega=1.72) so gradients
+ *    continue seamlessly across the healed corner.
+ * 6. Enforces the harmonic maximum-principle clamp `[minSurround - 1, maxSurround + 1]`
+ *    so the output can never show a dark ghost or bright overshoot.
  */
-export function applyAlphaUnblendToContext(
+export function applyWatermarkHealingToContext(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
   settings: WatermarkSettings,
 ): TargetRegion {
   const region = computeTargetRegion(w, h, settings);
-  const strengthFactor = settings.strength / 100;
   const { rx, ry, rw, rh } = region;
+  if (rw <= 0 || rh <= 0 || settings.strength <= 0) return region;
 
-  if (rw > 0 && rh > 0 && strengthFactor > 0) {
-    const imgData = ctx.getImageData(rx, ry, rw, rh);
-    const data = imgData.data;
-    const maskData = getMaskAlphaData(rw, rh);
+  const localR = Math.min(rw, rh) / 2;
+  const strengthFactor = settings.strength / 100;
+  const extraPx = settings.smoothSeam ? 2 : 0;
 
-    if (maskData) {
-      for (let i = 0; i < data.length; i += 4) {
-        const m = maskData[i + 3] / 255;
-        if (m <= 0.004) continue;
+  // True pixel dilation beyond every anti-aliased sparkle edge pixel
+  const dilatePx = Math.max(4, Math.round(localR * (0.10 + 0.15 * strengthFactor))) + extraPx;
+  const featherPx = Math.max(3, Math.round(localR * 0.14)) + extraPx;
+  const outerR = dilatePx + featherPx;
 
-        const maskAlpha = Math.min(0.92, m * BASE_SPARKLE_ALPHA * strengthFactor);
-        const inv = 1.0 - maskAlpha;
-        if (inv > 0.05) {
-          const whiteContribution = 255 * maskAlpha;
-          data[i] = clampByte((data[i] - whiteContribution) / inv);
-          data[i + 1] = clampByte((data[i + 1] - whiteContribution) / inv);
-          data[i + 2] = clampByte((data[i + 2] - whiteContribution) / inv);
-        }
-      }
+  // Context box padding guarantees a clean outer ring outside both dilation and feather zones
+  const pad = Math.max(12, outerR + 6);
+  const boxX = Math.max(0, rx - pad);
+  const boxY = Math.max(0, ry - pad);
+  const boxW = Math.min(w - boxX, rw + pad * 2);
+  const boxH = Math.min(h - boxY, rh + pad * 2);
 
-      // Optional subtle seam-smoothing pass for JPEG/video compression halos along the star edge
-      if (settings.smoothSeam && rw > 2 && rh > 2) {
-        const copy = new Uint8ClampedArray(data);
-        for (let y = 1; y < rh - 1; y++) {
-          for (let x = 1; x < rw - 1; x++) {
-            const p = (y * rw + x) * 4;
-            const m = maskData[p + 3] / 255;
-            if (m <= 0.02 || m >= 0.92) continue;
+  if (boxW <= 2 || boxH <= 2) return region;
 
-            // Gently blend boundary edge pixels with unmasked or neighbor average
-            const blend = 0.42;
-            const nUp = ((y - 1) * rw + x) * 4;
-            const nDn = ((y + 1) * rw + x) * 4;
-            const nLt = (y * rw + (x - 1)) * 4;
-            const nRt = (y * rw + (x + 1)) * 4;
+  const imgData = ctx.getImageData(boxX, boxY, boxW, boxH);
+  const data = imgData.data;
 
-            for (let ch = 0; ch < 3; ch++) {
-              const avg = (copy[nUp + ch] + copy[nDn + ch] + copy[nLt + ch] + copy[nRt + ch]) * 0.25;
-              data[p + ch] = clampByte(copy[p + ch] * (1 - blend) + avg * blend);
-            }
-          }
-        }
-      }
+  const localCx = (rx + rw / 2) - boxX;
+  const localCy = (ry + rh / 2) - boxY;
 
-      ctx.putImageData(imgData, rx, ry);
+  // Step 1: Rasterize sparkle mask in exact Canvas coordinate space
+  if (!sharedMaskCanvas) {
+    sharedMaskCanvas = document.createElement('canvas');
+  }
+  sharedMaskCanvas.width = boxW;
+  sharedMaskCanvas.height = boxH;
+  const mCtx = sharedMaskCanvas.getContext('2d', { willReadFrequently: true });
+  if (!mCtx) return region;
+
+  mCtx.clearRect(0, 0, boxW, boxH);
+  // Control 0.18 covers the exact 0.14 sample sparkle plus slightly fuller Gemini/Veo marks
+  drawSparkleWithControl(mCtx, localCx, localCy, localR, 0.18, 1.0);
+  const maskPixels = mCtx.getImageData(0, 0, boxW, boxH).data;
+
+  const pixelCount = boxW * boxH;
+  const rawBinary = new Uint8Array(pixelCount);
+  for (let i = 0; i < pixelCount; i++) {
+    if (maskPixels[i * 4 + 3] > 0) {
+      rawBinary[i] = 1;
     }
   }
 
+  // Step 2: True Euclidean distance transform from all sparkle pixels
+  const distSq = computeSquaredDistanceField(rawBinary, boxW, boxH);
+  const mask = new Float32Array(pixelCount);
+  const isSolid = new Uint8Array(pixelCount);
+
+  for (let i = 0; i < pixelCount; i++) {
+    const dist = Math.sqrt(distSq[i]);
+    if (dist <= dilatePx) {
+      // 100% replacement zone — zero partial blend with watermarked pixels
+      mask[i] = 1.0;
+      isSolid[i] = 1;
+    } else if (dist < outerR) {
+      // Feather zone strictly outside the dilated sparkle mask
+      const t = (outerR - dist) / featherPx;
+      mask[i] = 3 * t * t - 2 * t * t * t;
+    } else {
+      mask[i] = 0.0;
+    }
+  }
+
+  // Step 3: Sample baseline strictly from genuinely clean background (mask === 0)
+  let minSurroundR = 255;
+  let minSurroundG = 255;
+  let minSurroundB = 255;
+  let maxSurroundR = 0;
+  let maxSurroundG = 0;
+  let maxSurroundB = 0;
+  let sumSurroundR = 0;
+  let sumSurroundG = 0;
+  let sumSurroundB = 0;
+  let countSurround = 0;
+
+  for (let p = 0; p < pixelCount; p++) {
+    if (mask[p] === 0) {
+      const idx = p * 4;
+      const rVal = data[idx];
+      const gVal = data[idx + 1];
+      const bVal = data[idx + 2];
+      if (rVal < minSurroundR) minSurroundR = rVal;
+      if (gVal < minSurroundG) minSurroundG = gVal;
+      if (bVal < minSurroundB) minSurroundB = bVal;
+      if (rVal > maxSurroundR) maxSurroundR = rVal;
+      if (gVal > maxSurroundG) maxSurroundG = gVal;
+      if (bVal > maxSurroundB) maxSurroundB = bVal;
+      sumSurroundR += rVal;
+      sumSurroundG += gVal;
+      sumSurroundB += bVal;
+      countSurround++;
+    }
+  }
+
+  if (countSurround === 0) return region;
+
+  const avgSurroundR = sumSurroundR / countSurround;
+  const avgSurroundG = sumSurroundG / countSurround;
+  const avgSurroundB = sumSurroundB / countSurround;
+
+  // Step 4: 8-directional ray-cast seed exclusively from clean background pixels (mask === 0)
+  const inpR = new Float32Array(pixelCount);
+  const inpG = new Float32Array(pixelCount);
+  const inpB = new Float32Array(pixelCount);
+
+  const DIRS = [
+    [-1, 0], [1, 0], [0, -1], [0, 1],
+    [-1, -1], [1, -1], [-1, 1], [1, 1],
+  ];
+
+  for (let y = 0; y < boxH; y++) {
+    const rowOffset = y * boxW;
+    for (let x = 0; x < boxW; x++) {
+      const p = rowOffset + x;
+      const idx = p * 4;
+
+      if (mask[p] === 0) {
+        inpR[p] = data[idx];
+        inpG[p] = data[idx + 1];
+        inpB[p] = data[idx + 2];
+      } else {
+        let sumR = 0;
+        let sumG = 0;
+        let sumB = 0;
+        let sumW = 0;
+
+        for (let d = 0; d < 8; d++) {
+          const vx = DIRS[d][0];
+          const vy = DIRS[d][1];
+          for (let step = 1; ; step++) {
+            const nx = x + vx * step;
+            const ny = y + vy * step;
+            if (nx < 0 || nx >= boxW || ny < 0 || ny >= boxH) break;
+            const np = ny * boxW + nx;
+            if (mask[np] === 0) {
+              const nIdx = np * 4;
+              const wVal = 1.0 / (step * step);
+              sumR += data[nIdx] * wVal;
+              sumG += data[nIdx + 1] * wVal;
+              sumB += data[nIdx + 2] * wVal;
+              sumW += wVal;
+              break;
+            }
+          }
+        }
+
+        if (sumW > 0) {
+          inpR[p] = sumR / sumW;
+          inpG[p] = sumG / sumW;
+          inpB[p] = sumB / sumW;
+        } else {
+          inpR[p] = avgSurroundR;
+          inpG[p] = avgSurroundG;
+          inpB[p] = avgSurroundB;
+        }
+      }
+    }
+  }
+
+  // Step 5: Successive Over-Relaxation (SOR) Laplace harmonic diffusion (nabla^2 C = 0)
+  // Converges rapidly to preserve exact linear and diagonal gradients with zero flat patches
+  const omega = 1.72;
+  const iterations = settings.smoothSeam ? 50 : 40;
+
+  for (let iter = 0; iter < iterations; iter++) {
+    for (let y = 0; y < boxH; y++) {
+      const rowOffset = y * boxW;
+      const yUp = y > 0 ? y - 1 : 0;
+      const yDn = y < boxH - 1 ? y + 1 : boxH - 1;
+      for (let x = 0; x < boxW; x++) {
+        const p = rowOffset + x;
+        if (mask[p] <= 0) continue;
+
+        const xLt = x > 0 ? x - 1 : 0;
+        const xRt = x < boxW - 1 ? x + 1 : boxW - 1;
+        const pLt = rowOffset + xLt;
+        const pRt = rowOffset + xRt;
+        const pUp = yUp * boxW + x;
+        const pDn = yDn * boxW + x;
+
+        const avgR = 0.25 * (inpR[pLt] + inpR[pRt] + inpR[pUp] + inpR[pDn]);
+        const avgG = 0.25 * (inpG[pLt] + inpG[pRt] + inpG[pUp] + inpG[pDn]);
+        const avgB = 0.25 * (inpB[pLt] + inpB[pRt] + inpB[pUp] + inpB[pDn]);
+
+        inpR[p] = inpR[p] + omega * (avgR - inpR[p]);
+        inpG[p] = inpG[p] + omega * (avgG - inpG[p]);
+        inpB[p] = inpB[p] + omega * (avgB - inpB[p]);
+      }
+    }
+  }
+
+  // Step 6: Composite back with 100% solid interior replacement & strict boundary clamp
+  const guardMinR = Math.max(0, minSurroundR - 1);
+  const guardMinG = Math.max(0, minSurroundG - 1);
+  const guardMinB = Math.max(0, minSurroundB - 1);
+  const guardMaxR = Math.min(255, maxSurroundR + 1);
+  const guardMaxG = Math.min(255, maxSurroundG + 1);
+  const guardMaxB = Math.min(255, maxSurroundB + 1);
+
+  for (let p = 0; p < pixelCount; p++) {
+    const m = mask[p];
+    if (m <= 0) continue;
+
+    const idx = p * 4;
+    let resR: number;
+    let resG: number;
+    let resB: number;
+
+    if (isSolid[p]) {
+      // Strictly 100% healed value inside dilated mask — never mixes with watermarked pixel
+      resR = inpR[p];
+      resG = inpG[p];
+      resB = inpB[p];
+    } else {
+      // Feather strictly in clean outer ring
+      resR = (1 - m) * data[idx] + m * inpR[p];
+      resG = (1 - m) * data[idx + 1] + m * inpG[p];
+      resB = (1 - m) * data[idx + 2] + m * inpB[p];
+    }
+
+    if (resR < guardMinR) resR = guardMinR;
+    else if (resR > guardMaxR) resR = guardMaxR;
+
+    if (resG < guardMinG) resG = guardMinG;
+    else if (resG > guardMaxG) resG = guardMaxG;
+
+    if (resB < guardMinB) resB = guardMinB;
+    else if (resB > guardMaxB) resB = guardMaxB;
+
+    data[idx] = clampByte(resR);
+    data[idx + 1] = clampByte(resG);
+    data[idx + 2] = clampByte(resB);
+  }
+
+  ctx.putImageData(imgData, boxX, boxY);
   return region;
 }
 
 /**
- * Performs mathematical inverse alpha unblending in the bottom-right target region.
- * Uses the exact antialiased sparkle mask to invert C_obs = a*255 + (1-a)*C_orig.
+ * Performs watermark healing on a canvas pair (original -> cleaned).
  */
-export function applyAlphaUnblend(
+export function applyWatermarkHealing(
   originalCanvas: HTMLCanvasElement,
   cleanedCanvas: HTMLCanvasElement,
   settings: WatermarkSettings,
@@ -226,7 +494,7 @@ export function applyAlphaUnblend(
   cCtx.clearRect(0, 0, w, h);
   cCtx.drawImage(originalCanvas, 0, 0);
 
-  return applyAlphaUnblendToContext(cCtx, w, h, settings);
+  return applyWatermarkHealingToContext(cCtx, w, h, settings);
 }
 
 function clampByte(value: number): number {

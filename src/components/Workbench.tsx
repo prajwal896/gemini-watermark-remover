@@ -21,7 +21,7 @@ import {
 import { MODEL_PRESETS, type ModelPreset } from '../data/content';
 import { VideoWorkbench } from './VideoWorkbench';
 import {
-  applyAlphaUnblend,
+  applyWatermarkHealing,
   computeTargetRegion,
   DEFAULT_SETTINGS,
   exportCanvasAsPng,
@@ -91,7 +91,7 @@ export function Workbench() {
     const { original, cleaned } = ensureBuffers();
     if (!original.width || !original.height) return;
 
-    const region = applyAlphaUnblend(original, cleaned, settings);
+    const region = applyWatermarkHealing(original, cleaned, settings);
 
     if (mainCanvasRef.current) {
       renderMainStage(mainCanvasRef.current, original, cleaned, previewMode, splitPercent);
@@ -299,9 +299,9 @@ export function Workbench() {
         </h1>
 
         <p className="font-body text-body-lg text-light-on-surface-variant text-pretty max-w-prose">
-          Drop any PNG, JPG, WebP image or MP4, WebM, MOV video to strip the bottom-right sparkle
-          watermark directly in your browser using mathematical alpha unblending—no blurry AI
-          inpainting and no files sent to a server.
+          Drop any PNG, JPG, WebP image or MP4, WebM, MOV video to remove the bottom-right sparkle
+          watermark directly in your browser using edge-aware Laplace inpainting and
+          gradient-preserving healing—no files ever sent to a server.
         </p>
       </div>
 
@@ -555,7 +555,7 @@ export function Workbench() {
 
               <div className="flex flex-col gap-gutter-xs">
                 <span className="font-body text-label-md text-light-secondary">
-                  After (Unblended)
+                  After (Healed)
                 </span>
                 <div className="aspect-square rounded-sm overflow-hidden border border-light-secondary bg-light-surface-container-low">
                   <canvas
