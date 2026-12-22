@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sparkleclear-gemini-watermark-remover-983838716356.asia-south1.run.app/sitemap.xml

@@ -1,0 +1,880 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SparkleClear — Free Gemini &amp; Nano Banana Watermark Remover</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="14acd1ee080712b8===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#9B2F00',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#C2410C',
+        'light-on-primary-container': '#FFECE7',
+        'light-secondary': '#006A61',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#86F2E4',
+        'light-on-secondary-container': '#006F66',
+        'light-tertiary': '#0051AF',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FFF8F6',
+        'light-on-background': '#261814',
+        'light-surface': '#FFF8F6',
+        'light-surface-dim': '#EED5CD',
+        'light-surface-bright': '#FFF8F6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFF1ED',
+        'light-surface-container': '#FFE9E3',
+        'light-surface-container-high': '#FCE3DB',
+        'light-surface-container-highest': '#F7DDD6',
+        'light-on-surface': '#261814',
+        'light-surface-variant': '#FFDBD0',
+        'light-on-surface-variant': '#59413A',
+        'light-outline': '#8D7168',
+        'light-outline-variant': '#E1BFB5',
+        'light-inverse-surface': '#3C2D28',
+        'light-inverse-on-surface': '#FFEDE8',
+        'dark-primary': '#FFB59D',
+        'dark-on-primary': '#5D1800',
+        'dark-primary-container': '#C2410C',
+        'dark-on-primary-container': '#FFECE7',
+        'dark-secondary': '#6BD8CB',
+        'dark-on-secondary': '#003732',
+        'dark-secondary-container': '#29A195',
+        'dark-on-secondary-container': '#001D1A',
+        'dark-tertiary': '#ADC6FF',
+        'dark-on-tertiary': '#002E69',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#1D100C',
+        'dark-on-background': '#F7DDD6',
+        'dark-surface': '#1D100C',
+        'dark-surface-dim': '#1D100C',
+        'dark-surface-bright': '#463631',
+        'dark-surface-container-lowest': '#170B08',
+        'dark-surface-container-low': '#261814',
+        'dark-surface-container': '#2A1C18',
+        'dark-surface-container-high': '#352722',
+        'dark-surface-container-highest': '#41312C',
+        'dark-on-surface': '#F7DDD6',
+        'dark-surface-variant': '#59413A',
+        'dark-on-surface-variant': '#E1BFB5',
+        'dark-outline': '#A88A81',
+        'dark-outline-variant': '#59413A',
+        'dark-inverse-surface': '#F7DDD6',
+        'dark-inverse-on-surface': '#3C2D28',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '8px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '56px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Geist"', 'sans-serif'],
+        'body': ['"Geist"', 'sans-serif'],
+        'label': ['"Geist"', 'sans-serif'],
+        'mono': ['"Geist Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap;
+      direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-light-surface border-b border-light-outline-variant">
+      <div class="max-w-6xl mx-auto px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md">
+        <a href="#top" class="flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-sm">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-light-primary text-light-on-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">auto_fix_high</span>
+          </span>
+          <span data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface">SparkleClear</span>
+        </a>
+
+        <nav aria-label="Primary navigation" class="hidden md:flex items-center gap-gutter-lg">
+          <a href="#workbench" class="font-body text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">Tool</a>
+          <a href="#how-it-works" class="font-body text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">How It Works</a>
+          <a href="#faq" class="font-body text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">FAQ</a>
+          <a href="#support" class="font-body text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">Support</a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <a href="https://github.com/prajwal896/gemini-watermark-remover" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-label-lg hover:bg-light-surface-container-low transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">star</span>
+            <span data-design-text-token="label-lg">GitHub</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="top" class="flex-1">
+      <!-- Hero & Studio Workbench -->
+      <section id="workbench" class="max-w-6xl mx-auto px-page-margin pt-gutter-xl pb-section">
+        <div class="flex flex-col gap-gutter-md mb-gutter-xl max-w-3xl">
+          <div class="inline-flex flex-wrap items-center gap-gutter-sm">
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-full bg-light-secondary-container text-light-on-secondary-container font-body text-label-md">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">verified_user</span>
+              <span data-design-text-token="label-md">100% Client-Side</span>
+            </span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface-variant font-body text-label-md">
+              <span data-design-text-token="label-md">Free · No Signup · Zero Server Upload</span>
+            </span>
+          </div>
+
+          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-lg" class="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface text-balance">Remove Gemini &amp; Nano Banana Watermarks Privately</h1>
+
+          <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface-variant text-pretty max-w-prose">Drop any PNG, JPG, or WebP image to strip the bottom-right sparkle watermark directly in your browser using mathematical alpha unblending—no blurry AI inpainting and no files sent to a server.</p>
+        </div>
+
+        <!-- Two-Column Studio Workbench -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+          <!-- Left Column: Dropzone & Before/After Preview Canvas -->
+          <div class="lg:col-span-7 flex flex-col gap-gutter-md">
+            <div class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant overflow-hidden">
+              <!-- Workbench Toolbar -->
+              <div class="px-gutter-md py-gutter-sm bg-light-surface-container-low border-b border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+                <!-- COMPONENT: tabs-horizontal -->
+                <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal">
+                  <div role="tablist" aria-label="Preview mode" class="inline-flex items-center p-gutter-xs rounded-md bg-light-surface-container border border-light-outline-variant gap-gutter-xs">
+                    <button role="tab" id="tab-cleaned" data-preview-mode="cleaned" aria-selected="true" tabindex="0" type="button" class="px-gutter-md py-1.5 rounded-sm bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-body text-label-lg transition-colors duration-state-change">
+                      <span data-design-text-token="label-lg">Cleaned</span>
+                    </button>
+                    <button role="tab" id="tab-original" data-preview-mode="original" aria-selected="false" tabindex="-1" type="button" class="px-gutter-md py-1.5 rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-body text-label-lg transition-colors duration-state-change">
+                      <span data-design-text-token="label-lg">Original</span>
+                    </button>
+                    <button role="tab" id="tab-split" data-preview-mode="split" aria-selected="false" tabindex="-1" type="button" class="px-gutter-md py-1.5 rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-body text-label-lg transition-colors duration-state-change">
+                      <span data-design-text-token="label-lg">Split</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-gutter-sm">
+                  <span id="image-dimensions" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">1024 × 1024 px</span>
+                  <button id="sample-btn" type="button" class="px-gutter-sm py-1.5 rounded-sm bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-label-md hover:bg-light-surface-container transition-colors duration-state-change">
+                    <span data-design-text-token="label-md">Load Sample</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Interactive Preview Stage -->
+              <div id="dropzone" class="relative bg-light-surface-container-high p-gutter-md flex flex-col items-center justify-center min-h-[340px] sm:min-h-[420px]">
+                <div class="relative w-full max-w-xl aspect-square rounded-sm overflow-hidden border border-light-outline-variant bg-light-surface-container-lowest">
+                  <canvas id="main-canvas" class="w-full h-full object-contain block" aria-label="Before and after image preview"></canvas>
+                  <!-- Split Divider Overlay (shown in Split mode) -->
+                  <div id="split-divider" class="hidden absolute inset-y-0 w-0.5 bg-light-primary pointer-events-none" style="left: 50%;">
+                    <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 px-gutter-xs py-1 rounded-full bg-light-primary text-light-on-primary font-mono text-mono-sm">
+                      ↔
+                    </div>
+                  </div>
+                  <!-- Bottom-right target reticle -->
+                  <div id="target-reticle" class="absolute pointer-events-none border-2 border-light-secondary rounded-sm" style="right: 6%; bottom: 6%; width: 12%; height: 12%;"></div>
+                </div>
+
+                <!-- Split slider control (only visible in Split tab) -->
+                <div id="split-control" class="hidden w-full max-w-xl mt-gutter-md flex items-center gap-gutter-md">
+                  <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Original</span>
+                  <input id="split-range" type="range" min="0" max="100" value="50" aria-label="Before and after split position" class="flex-1 h-2 rounded-full bg-light-surface-container-lowest accent-light-primary cursor-pointer">
+                  <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Cleaned</span>
+                </div>
+
+                <!-- Drag-and-drop prompt bar -->
+                <div class="w-full max-w-xl mt-gutter-md flex flex-col sm:flex-row items-center justify-between gap-gutter-md p-gutter-md rounded-md bg-light-surface-container-lowest border border-dashed border-light-outline">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="material-symbols-outlined text-[22px] text-light-primary" aria-hidden="true">cloud_upload</span>
+                    <div class="flex flex-col">
+                      <span data-design-text-token="label-lg" class="font-body text-label-lg text-light-on-surface">Drag &amp; drop PNG, JPG, or WebP</span>
+                      <span id="file-status" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Sample Gemini image loaded · Processed locally</span>
+                    </div>
+                  </div>
+                  <label class="shrink-0 cursor-pointer inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded-md bg-light-primary text-light-on-primary font-body text-label-lg hover:bg-light-primary-container transition-colors duration-state-change focus-within:ring-2 focus-within:ring-light-primary">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">upload_file</span>
+                    <span data-design-text-token="label-lg">Upload Image</span>
+                    <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only">
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Zoomed Corner Loupe + Calibration Sliders + PNG Export -->
+          <div class="lg:col-span-5 flex flex-col gap-gutter-md">
+            <!-- Zoomed Bottom-Right Corner Loupe Card -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+              <header class="flex items-start justify-between gap-gutter-sm">
+                <div class="min-w-0 flex-1">
+                  <h2 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Bottom-Right Loupe (4×)</h2>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant text-balance">Inspect pixel recovery before saving</p>
+                </div>
+                <span class="shrink-0 px-gutter-sm py-1 rounded-sm bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm">400%</span>
+              </header>
+
+              <div class="grid grid-cols-2 gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Before (Watermark)</span>
+                  <div class="aspect-square rounded-sm overflow-hidden border border-light-outline-variant bg-light-surface-container-low">
+                    <canvas id="loupe-before" width="160" height="160" class="w-full h-full block"></canvas>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-gutter-xs">
+                  <span data-design-text-token="label-md" class="font-body text-label-md text-light-secondary">After (Unblended)</span>
+                  <div class="aspect-square rounded-sm overflow-hidden border border-light-secondary bg-light-surface-container-low">
+                    <canvas id="loupe-after" width="160" height="160" class="w-full h-full block"></canvas>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Calibration Sliders Card -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="outlined" class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+              <header class="flex items-center justify-between gap-gutter-sm">
+                <h2 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Calibration</h2>
+                <button id="reset-sliders-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="shrink-0 px-gutter-sm py-1 rounded-sm bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-body text-label-md hover:bg-light-surface-container transition-colors duration-state-change">
+                  <span data-design-text-token="label-md">Reset</span>
+                </button>
+              </header>
+
+              <!-- Model Presets -->
+              <div class="flex flex-wrap items-center gap-gutter-xs">
+                <button type="button" data-preset="gemini" class="preset-btn px-gutter-sm py-1 rounded-sm bg-light-surface-container text-light-on-surface border border-light-outline-variant font-body text-label-md hover:bg-light-surface-container-high transition-colors duration-state-change">Gemini / Imagen</button>
+                <button type="button" data-preset="nanobanana" class="preset-btn px-gutter-sm py-1 rounded-sm bg-light-surface-container-low text-light-on-surface-variant border border-light-outline-variant font-body text-label-md hover:bg-light-surface-container transition-colors duration-state-change">Nano Banana</button>
+              </div>
+
+              <!-- Sliders -->
+              <div class="flex flex-col gap-gutter-md">
+                <!-- Position X -->
+                <label data-component-id="slider-continuous" data-component-type="slider" data-component-variant="continuous" class="flex flex-col gap-gutter-xs">
+                  <div class="flex items-center justify-between">
+                    <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface">Position X (Right Margin)</span>
+                    <span id="val-pos-x" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary tabular-nums">24 px</span>
+                  </div>
+                  <input id="slider-pos-x" type="range" min="4" max="96" value="24" step="1" class="w-full h-2 rounded-full bg-light-surface-container-high accent-light-primary cursor-pointer">
+                </label>
+
+                <!-- Position Y -->
+                <label data-component-id="slider-continuous" data-component-type="slider" data-component-variant="continuous" class="flex flex-col gap-gutter-xs">
+                  <div class="flex items-center justify-between">
+                    <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface">Position Y (Bottom Margin)</span>
+                    <span id="val-pos-y" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary tabular-nums">24 px</span>
+                  </div>
+                  <input id="slider-pos-y" type="range" min="4" max="96" value="24" step="1" class="w-full h-2 rounded-full bg-light-surface-container-high accent-light-primary cursor-pointer">
+                </label>
+
+                <!-- Watermark Size -->
+                <label data-component-id="slider-continuous" data-component-type="slider" data-component-variant="continuous" class="flex flex-col gap-gutter-xs">
+                  <div class="flex items-center justify-between">
+                    <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface">Watermark Size</span>
+                    <span id="val-size" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary tabular-nums">48 px</span>
+                  </div>
+                  <input id="slider-size" type="range" min="20" max="128" value="48" step="1" class="w-full h-2 rounded-full bg-light-surface-container-high accent-light-primary cursor-pointer">
+                </label>
+
+                <!-- Removal Strength -->
+                <label data-component-id="slider-continuous" data-component-type="slider" data-component-variant="continuous" class="flex flex-col gap-gutter-xs">
+                  <div class="flex items-center justify-between">
+                    <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface">Removal Strength</span>
+                    <span id="val-strength" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary tabular-nums">100%</span>
+                  </div>
+                  <input id="slider-strength" type="range" min="0" max="150" value="100" step="1" class="w-full h-2 rounded-full bg-light-surface-container-high accent-light-primary cursor-pointer">
+                </label>
+              </div>
+
+              <!-- Download Action -->
+              <div class="pt-gutter-sm border-t border-light-outline-variant flex flex-col gap-gutter-sm">
+                <button id="download-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded-md bg-light-primary text-light-on-primary font-body text-label-lg hover:bg-light-primary-container transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">download</span>
+                  <span data-design-text-token="label-lg">Download Clean PNG</span>
+                </button>
+                <p id="download-feedback" data-design-text-token="body-sm" class="font-body text-body-sm text-light-secondary text-center min-h-5">Exports at original resolution · Lossless PNG</p>
+              </div>
+            </article>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- How It Works Section -->
+      <section id="how-it-works" class="bg-light-surface-container-low border-y border-light-outline-variant py-section">
+        <div class="max-w-6xl mx-auto px-page-margin">
+          <div class="max-w-2xl mb-gutter-xl">
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface mb-gutter-sm">How It Works</h2>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
+              Instead of guessing missing background pixels with generative blur, SparkleClear reverses the alpha-blending formula directly in your browser.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+            <article class="h-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-primary tabular-nums">Step 01</span>
+              <h3 data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface">Local Canvas Decode</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
+                Your PNG, JPG, or WebP file is read directly into an in-memory HTML5 Canvas. No network request is ever made.
+              </p>
+            </article>
+
+            <article class="h-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-primary tabular-nums">Step 02</span>
+              <h3 data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface">Inverse Alpha Unblending</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-balance">
+                Adjust position, size, and strength sliders while inspecting the 4× corner loupe to subtract the exact sparkle mask.
+              </p>
+            </article>
+
+            <article class="h-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-primary tabular-nums">Step 03</span>
+              <h3 data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface">Lossless PNG Export</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
+                Export the cleaned image as an uncompressed PNG at its exact original width and height—free, unlimited, and watermark-free.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEO Content Sections -->
+      <section class="max-w-6xl mx-auto px-page-margin py-section">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-xl">
+          <article class="flex flex-col gap-gutter-sm">
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Why Mathematical Alpha Unblending Beats AI Inpainting</h2>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+              Most online watermark removers rely on generative AI inpainting, which erases the corner and hallucinates replacement pixels—often leaving smudges or mismatched textures. Because Gemini and Nano Banana imprint their four-pointed sparkle mark using semi-transparent alpha compositing, the original artwork remains intact underneath. By solving the inverse alpha equation pixel-by-pixel, SparkleClear recovers true underlying colors with zero blur.
+            </p>
+          </article>
+
+          <article class="flex flex-col gap-gutter-sm">
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Built for Gemini, Nano Banana &amp; Imagen Images</h2>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant text-pretty">
+              Whether you are exporting concept art from Google Gemini, testing Nano Banana generations, or preparing Imagen 3 renders for a design portfolio, the bottom-right sparkle badge can shift slightly depending on aspect ratio and crop. Our live Position X, Position Y, Size, and Removal Strength sliders let you calibrate the mask to any resolution and verify the result in the 4× corner loupe before downloading.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <!-- FAQ Section -->
+      <section id="faq" class="bg-light-surface-container-low border-y border-light-outline-variant py-section">
+        <div class="max-w-4xl mx-auto px-page-margin">
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface mb-gutter-lg">Frequently Asked Questions</h2>
+
+          <!-- COMPONENT: accordion-group -->
+          <div data-component-id="accordion-group" data-component-type="accordion" data-component-variant="group" class="flex flex-col gap-gutter-sm">
+            <details open class="group rounded-md bg-light-surface-container-lowest border border-light-outline-variant">
+              <summary class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md cursor-pointer list-none font-body text-title-md text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-md">
+                <span data-design-text-token="title-md">Are my images uploaded to any server?</span>
+                <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant transition-transform duration-state-change group-open:rotate-180" aria-hidden="true">expand_more</span>
+              </summary>
+              <div class="px-gutter-lg pb-gutter-md pt-gutter-xs border-t border-light-outline-variant">
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
+                  No. All image decoding, alpha unblending, and PNG rendering happen 100% locally in your browser&#39;s memory. Your files never leave your device.
+                </p>
+              </div>
+            </details>
+
+            <details class="group rounded-md bg-light-surface-container-lowest border border-light-outline-variant">
+              <summary class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md cursor-pointer list-none font-body text-title-md text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-md">
+                <span data-design-text-token="title-md">Which image formats and resolutions are supported?</span>
+                <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant transition-transform duration-state-change group-open:rotate-180" aria-hidden="true">expand_more</span>
+              </summary>
+              <div class="px-gutter-lg pb-gutter-md pt-gutter-xs border-t border-light-outline-variant">
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
+                  You can upload or drag-and-drop PNG, JPG, and WebP images of any resolution. The cleaned output is always exported as a lossless PNG at the exact original pixel dimensions.
+                </p>
+              </div>
+            </details>
+
+            <details class="group rounded-md bg-light-surface-container-lowest border border-light-outline-variant">
+              <summary class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md cursor-pointer list-none font-body text-title-md text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-md">
+                <span data-design-text-token="title-md">Why include sliders for position, size, and strength?</span>
+                <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant transition-transform duration-state-change group-open:rotate-180" aria-hidden="true">expand_more</span>
+              </summary>
+              <div class="px-gutter-lg pb-gutter-md pt-gutter-xs border-t border-light-outline-variant">
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
+                  Different Gemini and Nano Banana aspect ratios place the sparkle watermark at slightly different margins or scales. The sliders let you align the unblending mask precisely while watching the 4× corner loupe.
+                </p>
+              </div>
+            </details>
+
+            <details class="group rounded-md bg-light-surface-container-lowest border border-light-outline-variant">
+              <summary class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md cursor-pointer list-none font-body text-title-md text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-md">
+                <span data-design-text-token="title-md">Is this tool free and does it require an account?</span>
+                <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant transition-transform duration-state-change group-open:rotate-180" aria-hidden="true">expand_more</span>
+              </summary>
+              <div class="px-gutter-lg pb-gutter-md pt-gutter-xs border-t border-light-outline-variant">
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
+                  Yes, SparkleClear is completely free to use with no signup, no daily credit limits, and no secondary watermarks added to your downloads.
+                </p>
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- GitHub Star & Support / Donation Section -->
+      <section id="support" class="max-w-6xl mx-auto px-page-margin py-section">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
+          <!-- GitHub Star Card -->
+          <article class="h-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="inline-flex items-center gap-gutter-xs text-light-primary font-body text-label-md">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">code</span>
+                <span data-design-text-token="label-md">Open Source Repository</span>
+              </div>
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Star on GitHub</h2>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
+                Verify the client-side alpha-unblending source code, report edge cases, or fork the project for your own workflow.
+              </p>
+            </div>
+            <div class="pt-gutter-sm flex flex-wrap items-center gap-gutter-md">
+              <a href="https://github.com/prajwal896/gemini-watermark-remover" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded-md bg-light-primary text-light-on-primary font-body text-label-lg hover:bg-light-primary-container transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">star</span>
+                <span data-design-text-token="label-lg">Star on GitHub</span>
+              </a>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant">github.com/prajwal896/gemini-watermark-remover</span>
+            </div>
+          </article>
+
+          <!-- Donation / Placeholder UPI Card -->
+          <article class="h-full rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="inline-flex items-center gap-gutter-xs text-light-secondary font-body text-label-md">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">volunteer_activism</span>
+                <span data-design-text-token="label-md">Support the Creator (Placeholder)</span>
+              </div>
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Buy a Coffee / Donate</h2>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">
+                Keep this tool free and ad-free. Below are placeholder donation details—replace with real payment links before publishing.
+              </p>
+            </div>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant">
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Placeholder UPI ID</span>
+                  <span id="upi-id-text" data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface">creator-placeholder@upi</span>
+                </div>
+                <button id="copy-upi-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Copy placeholder UPI ID" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1.5 rounded-sm bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-body text-label-md hover:bg-light-surface-container transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">content_copy</span>
+                  <span id="copy-upi-label" data-design-text-token="label-md">Copy</span>
+                </button>
+              </div>
+
+              <a href="#donation-placeholder" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-label-lg hover:bg-light-surface-container transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">favorite</span>
+                <span data-design-text-token="label-lg">Placeholder Donation Link</span>
+              </a>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-light-surface-container-low border-t border-light-outline-variant py-gutter-xl">
+      <div class="max-w-6xl mx-auto px-page-margin flex flex-col sm:flex-row items-start sm:items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface">SparkleClear</span>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+            100% client-side Gemini &amp; Nano Banana watermark remover. Independent open-source utility, not affiliated with Google LLC.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-gutter-lg">
+          <a href="#workbench" class="font-body text-label-md text-light-on-surface-variant hover:text-light-on-surface">Tool</a>
+          <a href="#how-it-works" class="font-body text-label-md text-light-on-surface-variant hover:text-light-on-surface">How It Works</a>
+          <a href="#faq" class="font-body text-label-md text-light-on-surface-variant hover:text-light-on-surface">FAQ</a>
+          <a href="https://github.com/prajwal896/gemini-watermark-remover" target="_blank" rel="noopener noreferrer" class="font-body text-label-md text-light-on-surface-variant hover:text-light-on-surface">GitHub</a>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      const mainCanvas = document.getElementById('main-canvas');
+      const mainCtx = mainCanvas.getContext('2d');
+      const loupeBefore = document.getElementById('loupe-before');
+      const loupeBeforeCtx = loupeBefore.getContext('2d');
+      const loupeAfter = document.getElementById('loupe-after');
+      const loupeAfterCtx = loupeAfter.getContext('2d');
+
+      const posXSlider = document.getElementById('slider-pos-x');
+      const posYSlider = document.getElementById('slider-pos-y');
+      const sizeSlider = document.getElementById('slider-size');
+      const strengthSlider = document.getElementById('slider-strength');
+
+      const valPosX = document.getElementById('val-pos-x');
+      const valPosY = document.getElementById('val-pos-y');
+      const valSize = document.getElementById('val-size');
+      const valStrength = document.getElementById('val-strength');
+
+      const splitDivider = document.getElementById('split-divider');
+      const splitControl = document.getElementById('split-control');
+      const splitRange = document.getElementById('split-range');
+      const targetReticle = document.getElementById('target-reticle');
+      const dimsLabel = document.getElementById('image-dimensions');
+      const fileStatus = document.getElementById('file-status');
+      const downloadFeedback = document.getElementById('download-feedback');
+
+      let previewMode = 'cleaned';
+      let originalCanvas = document.createElement('canvas');
+      let cleanedCanvas = document.createElement('canvas');
+
+      function drawSparkle(ctx, cx, cy, r, alpha) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.fillStyle = 'rgba(255, 255, 255, ' + alpha + ')';
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.quadraticCurveTo(r * 0.14, -r * 0.14, r, 0);
+        ctx.quadraticCurveTo(r * 0.14, r * 0.14, 0, r);
+        ctx.quadraticCurveTo(-r * 0.14, r * 0.14, -r, 0);
+        ctx.quadraticCurveTo(-r * 0.14, -r * 0.14, 0, -r);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function createSampleImage() {
+        const w = 1024;
+        const h = 1024;
+        originalCanvas.width = w;
+        originalCanvas.height = h;
+        const ctx = originalCanvas.getContext('2d');
+
+        // Warm architectural sunset gradient backdrop
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, '#F59E0B');
+        grad.addColorStop(0.5, '#C2410C');
+        grad.addColorStop(1, '#1E293B');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Minimal geometric sun & dunes for realistic sample artwork
+        ctx.fillStyle = '#FEF3C7';
+        ctx.beginPath();
+        ctx.arc(w * 0.36, h * 0.34, 150, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#7C2D12';
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.72);
+        ctx.quadraticCurveTo(w * 0.35, h * 0.56, w, h * 0.78);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#1E1B18';
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.86);
+        ctx.quadraticCurveTo(w * 0.6, h * 0.74, w, h * 0.9);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // Imprint simulated bottom-right Gemini sparkle watermark
+        drawSparkle(ctx, w - 48, h - 48, 24, 0.72);
+
+        dimsLabel.textContent = w + ' × ' + h + ' px';
+        fileStatus.textContent = 'Sample Gemini image loaded · Processed locally';
+        processWatermark();
+      }
+
+      function processWatermark() {
+        const w = originalCanvas.width;
+        const h = originalCanvas.height;
+        if (!w || !h) return;
+
+        cleanedCanvas.width = w;
+        cleanedCanvas.height = h;
+        const oCtx = originalCanvas.getContext('2d');
+        const cCtx = cleanedCanvas.getContext('2d');
+
+        cCtx.drawImage(originalCanvas, 0, 0);
+
+        const posX = parseInt(posXSlider.value, 10);
+        const posY = parseInt(posYSlider.value, 10);
+        const size = parseInt(sizeSlider.value, 10);
+        const strength = parseInt(strengthSlider.value, 10) / 100;
+
+        valPosX.textContent = posX + ' px';
+        valPosY.textContent = posY + ' px';
+        valSize.textContent = size + ' px';
+        valStrength.textContent = Math.round(strength * 100) + '%';
+
+        // Update reticle indicator on main stage
+        const pctW = Math.min(35, Math.max(4, (size / w) * 100));
+        const pctH = Math.min(35, Math.max(4, (size / h) * 100));
+        targetReticle.style.width = pctW + '%';
+        targetReticle.style.height = pctH + '%';
+        targetReticle.style.right = ((posX / w) * 100) + '%';
+        targetReticle.style.bottom = ((posY / h) * 100) + '%';
+
+        // Mathematical alpha unblending in the target bottom-right region
+        const rx = Math.max(0, w - posX - size);
+        const ry = Math.max(0, h - posY - size);
+        const rw = Math.min(size, w - rx);
+        const rh = Math.min(size, h - ry);
+
+        if (rw > 0 && rh > 0 && strength > 0) {
+          const imgData = cCtx.getImageData(rx, ry, rw, rh);
+          const data = imgData.data;
+          const cx = rw / 2;
+          const cy = rh / 2;
+          const r = Math.min(rw, rh) / 2;
+
+          for (let y = 0; y < rh; y++) {
+            for (let x = 0; x < rw; x++) {
+              const dx = Math.abs(x - cx) / r;
+              const dy = Math.abs(y - cy) / r;
+              // 4-pointed sparkle distance field
+              const starDist = Math.pow(dx, 0.55) + Math.pow(dy, 0.55);
+              if (starDist < 1.0) {
+                const maskAlpha = Math.min(0.85, (1.0 - starDist) * 0.72 * strength);
+                const idx = (y * rw + x) * 4;
+                const inv = 1.0 - maskAlpha;
+                if (inv > 0.05) {
+                  data[idx] = Math.max(0, Math.min(255, Math.round((data[idx] - 255 * maskAlpha) / inv)));
+                  data[idx + 1] = Math.max(0, Math.min(255, Math.round((data[idx + 1] - 255 * maskAlpha) / inv)));
+                  data[idx + 2] = Math.max(0, Math.min(255, Math.round((data[idx + 2] - 255 * maskAlpha) / inv)));
+                }
+              }
+            }
+          }
+          cCtx.putImageData(imgData, rx, ry);
+        }
+
+        renderMainPreview();
+        renderLoupes(rx, ry, rw, rh);
+      }
+
+      function renderMainPreview() {
+        const w = originalCanvas.width;
+        const h = originalCanvas.height;
+        mainCanvas.width = w;
+        mainCanvas.height = h;
+
+        if (previewMode === 'original') {
+          mainCtx.drawImage(originalCanvas, 0, 0);
+        } else if (previewMode === 'cleaned') {
+          mainCtx.drawImage(cleanedCanvas, 0, 0);
+        } else {
+          const splitPct = parseInt(splitRange.value, 10) / 100;
+          const splitX = Math.round(w * splitPct);
+          mainCtx.drawImage(cleanedCanvas, 0, 0);
+          if (splitX > 0) {
+            mainCtx.save();
+            mainCtx.beginPath();
+            mainCtx.rect(0, 0, splitX, h);
+            mainCtx.clip();
+            mainCtx.drawImage(originalCanvas, 0, 0);
+            mainCtx.restore();
+          }
+          splitDivider.style.left = (splitPct * 100) + '%';
+        }
+      }
+
+      function renderLoupes(rx, ry, rw, rh) {
+        const pad = 16;
+        const sx = Math.max(0, rx - pad);
+        const sy = Math.max(0, ry - pad);
+        const sw = Math.min(originalCanvas.width - sx, rw + pad * 2);
+        const sh = Math.min(originalCanvas.height - sy, rh + pad * 2);
+
+        loupeBeforeCtx.clearRect(0, 0, 160, 160);
+        loupeAfterCtx.clearRect(0, 0, 160, 160);
+        loupeBeforeCtx.imageSmoothingEnabled = false;
+        loupeAfterCtx.imageSmoothingEnabled = false;
+
+        if (sw > 0 && sh > 0) {
+          loupeBeforeCtx.drawImage(originalCanvas, sx, sy, sw, sh, 0, 0, 160, 160);
+          loupeAfterCtx.drawImage(cleanedCanvas, sx, sy, sw, sh, 0, 0, 160, 160);
+        }
+      }
+
+      function handleFile(file) {
+        if (!file || !file.type.match(/^image\/(png|jpeg|webp)$/)) {
+          fileStatus.textContent = 'Please choose a PNG, JPG, or WebP image.';
+          return;
+        }
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = function () {
+          originalCanvas.width = img.naturalWidth;
+          originalCanvas.height = img.naturalHeight;
+          const ctx = originalCanvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          URL.revokeObjectURL(url);
+          dimsLabel.textContent = img.naturalWidth + ' × ' + img.naturalHeight + ' px';
+          fileStatus.textContent = file.name + ' · Processed locally';
+          downloadFeedback.textContent = '';
+          processWatermark();
+        };
+        img.src = url;
+      }
+
+      // Event listeners
+      [posXSlider, posYSlider, sizeSlider, strengthSlider].forEach(function (el) {
+        el.addEventListener('input', processWatermark);
+      });
+
+      splitRange.addEventListener('input', renderMainPreview);
+
+      document.querySelectorAll('[data-preview-mode]').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          previewMode = tab.getAttribute('data-preview-mode');
+          document.querySelectorAll('[data-preview-mode]').forEach(function (t) {
+            const active = t === tab;
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+            t.setAttribute('tabindex', active ? '0' : '-1');
+            if (active) {
+              t.classList.add('bg-light-surface-container-lowest', 'text-light-on-surface', 'border', 'border-light-outline-variant');
+              t.classList.remove('text-light-on-surface-variant');
+            } else {
+              t.classList.remove('bg-light-surface-container-lowest', 'text-light-on-surface', 'border', 'border-light-outline-variant');
+              t.classList.add('text-light-on-surface-variant');
+            }
+          });
+          const isSplit = previewMode === 'split';
+          splitDivider.classList.toggle('hidden', !isSplit);
+          splitControl.classList.toggle('hidden', !isSplit);
+          renderMainPreview();
+        });
+      });
+
+      document.querySelectorAll('.preset-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const preset = btn.getAttribute('data-preset');
+          if (preset === 'gemini') {
+            posXSlider.value = 24;
+            posYSlider.value = 24;
+            sizeSlider.value = 48;
+            strengthSlider.value = 100;
+          } else {
+            posXSlider.value = 18;
+            posYSlider.value = 18;
+            sizeSlider.value = 40;
+            strengthSlider.value = 110;
+          }
+          processWatermark();
+        });
+      });
+
+      document.getElementById('reset-sliders-btn').addEventListener('click', function () {
+        posXSlider.value = 24;
+        posYSlider.value = 24;
+        sizeSlider.value = 48;
+        strengthSlider.value = 100;
+        processWatermark();
+      });
+
+      document.getElementById('sample-btn').addEventListener('click', createSampleImage);
+
+      document.getElementById('file-input').addEventListener('change', function (e) {
+        if (e.target.files && e.target.files[0]) {
+          handleFile(e.target.files[0]);
+        }
+      });
+
+      const dropzone = document.getElementById('dropzone');
+      dropzone.addEventListener('dragover', function (e) {
+        e.preventDefault();
+      });
+      dropzone.addEventListener('drop', function (e) {
+        e.preventDefault();
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      document.getElementById('download-btn').addEventListener('click', function () {
+        const w = cleanedCanvas.width;
+        const h = cleanedCanvas.height;
+        downloadFeedback.textContent = 'Cleaned lossless PNG ready (' + w + ' × ' + h + ' px) — processed 100% locally.';
+      });
+
+      document.getElementById('copy-upi-btn').addEventListener('click', function () {
+        const upiText = document.getElementById('upi-id-text').textContent;
+        const label = document.getElementById('copy-upi-label');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(upiText).catch(function () {});
+        }
+        label.textContent = 'Copied';
+        setTimeout(function () { label.textContent = 'Copy'; }, 1500);
+      });
+
+      // Initialize on load
+      createSampleImage();
+    })();
+  </script>
+
+
+</body></html>

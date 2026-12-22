@@ -1,0 +1,6 @@
+{
+  "name": "SparkleClear — Free Gemini & Nano Banana Watermark Remover",
+  "description": "Remove bottom-right Gemini, Nano Banana, and Imagen sparkle watermarks 100% locally in your browser using mathematical alpha unblending. Free, private, lossless PNG export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
